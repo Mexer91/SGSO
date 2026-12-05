@@ -9,6 +9,9 @@ Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren
 - **fussball.de-Import:** kopierten Spielplan einfügen oder .ics-Datei laden; erkennt Duplikate und Spielverlegungen
 - **Persönliche Ansicht „Meine“:** jeder sieht nur die Termine seiner Mannschaften; persönlicher Link `#p-<id>`
 - **Zu-/Absagen, Dienste, Pinnwand, Trainingsbeteiligung, Geburtstage, CSV-Export**
+- **Rollen & Aufgaben je Mannschaft:** Trainerteam, Mannschaftsrat und Spieler-Ämter mit Zuständigen, Vertretung und Aufgaben nach Rhythmus (wöchentlich, zum Spieltag, pro Veranstaltung, jährlich). Vorlage „Männermannschaft“ mit 15 Rollen. Gespeichert im Mannschafts-Dokument (`teams/{id}.aemter`), daher keine neuen Firestore-Regeln nötig.
+- **Spieltagsdienste verteilen:** teilt bei kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein (Abkreiden & Platzaufbau, Bälle & Trikots, Schiri & Gäste, Abbau & Kabine); wer am wenigsten dran war, kommt zuerst
+- **„Meine Aufgaben“** (Mehr): eigene Rollen mit Aufgaben und die nächsten eigenen Dienste
 
 ## Betrieb (Firebase, kostenlos im Spark-Tarif)
 `index.html` ist eine einzelne Datei ohne Build-Schritt. Daten, Anmeldung und Rechte laufen über Firebase (Projekt `sgso-teamplaner-dcf68`, Firestore in Frankfurt).

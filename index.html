@@ -349,7 +349,28 @@ const DEFAULT_TEAMS = {
 };
 const ROLES = ['Spieler','Torwart','Kapitän','Trainer','Co-Trainer','Betreuer'];
 const STAFF = ['Trainer','Co-Trainer','Betreuer'];
-const DIENSTE = ['Trikotwäsche','Fahrdienst','Kuchen / Verkauf','Linienrichter','Platzaufbau','Kabinendienst'];
+const SPIELTAG_DIENSTE = ['Abkreiden & Platzaufbau','Bälle & Trikots','Schiri & Gäste','Abbau & Kabine'];
+const DIENSTE = [...SPIELTAG_DIENSTE,'Trikotwäsche','Fahrdienst','Kuchen / Verkauf','Linienrichter'];
+const RHYTHMEN = [['woche','Wöchentlich'],['spieltag','Zum Spieltag'],['veranst','Pro Veranstaltung'],['jahr','Jährlich / pro Saison']];
+const AGRUPPEN = ['Trainerteam','Mannschaftsrat','Spieler-Amt'];
+const AMT = (gruppe, name, o) => ({gruppe, name, anzahl:1, ressort:'', ziel:'', woche:'', spieltag:'', veranst:'', jahr:'', aufwand:'', pids:[], vertr:'', ...o});
+const AEMTER_VORLAGE = [
+  AMT('Trainerteam','Trainer',{ziel:'Sportliche Entwicklung und Leistung der Mannschaft', woche:'Training planen und leiten\nSpielergespräche, Abstimmung mit Co-Trainer und Kapitän', spieltag:'Kader, Aufstellung und Taktik\nAufstellung im DFB-Net-Spielbericht eintragen (mit dem Kapitän)', jahr:'Saisonvorbereitung und Testspiele planen\nKaderplanung mit dem Vorstand: Zu- und Abgänge', aufwand:'wöchentlich alle Trainingseinheiten plus Planung · Spieltag ca. 3 Std. · jährlich Saison- und Kaderplanung'}),
+  AMT('Trainerteam','Co-Trainer',{ziel:'Den Trainer entlasten und vertreten', woche:'Trainingsteile übernehmen, z. B. Aufwärmen oder Gruppenarbeit\nAmt Statistik & Anwesenheit koordinieren', spieltag:'Bank betreuen, Auswechslungen\nDen Trainer bei Abwesenheit vertreten', jahr:'Saisonvorbereitung mitplanen\nFortbildung, z. B. Trainerlizenz', aufwand:'wöchentlich Trainingsteile · Spieltag ca. 3 Std. · jährlich Vorbereitung und Fortbildung'}),
+  AMT('Mannschaftsrat','Kapitän',{ziel:'Stimme der Mannschaft und Bindeglied zu Trainer und Vorstand', woche:'Ansprechpartner für Mannschaft und Trainer, Stimmung und Konflikte im Blick\nEinmal im Monat: Treffen des Mannschaftsrats leiten (ca. 30 Min.)', spieltag:'Schiedsrichter begrüßen, Platzwahl\nSpielbericht mit dem Trainer prüfen', jahr:'Mannschaftssitzung zum Saisonstart und zur Halbserie leiten\nNeuzugangs-Pate: neue Spieler zu Saisonbeginn einbinden', aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 15 Min. extra · jährlich 2 Mannschaftssitzungen'}),
+  AMT('Mannschaftsrat','Spielorganisation',{ziel:'Jeder Spieltag ist rechtzeitig organisiert', woche:'Zu- und Absagen für das nächste Spiel abfragen\nSpielplanänderungen und Verlegungen mit Gegner und Staffelleiter klären', spieltag:'Treffpunkt und Uhrzeit mitteilen\nDie eingeteilten Spieler an ihren Dienst erinnern\nFahrdienst für Auswärtsspiele anstoßen', jahr:'Mannschaftsmeldung im DFB-Net vor der Saison\nSpielberechtigungen neuer Spieler (mit dem Passwesen des Vereins)\nDienstplan für Hin- und Rückrunde erstellen', aufwand:'wöchentlich ca. 1 Std. · Spieltag ca. 15 Min. · jährlich 2 Abende vor Saison und Rückrunde'}),
+  AMT('Mannschaftsrat','Material & Platz',{ziel:'Bälle, Trikots, Platz und Kabine sind spielbereit', woche:'Bälle prüfen: Bestand und Luftdruck\nRücklauf der Trikotwäsche kontrollieren', spieltag:'Sicherstellen, dass abgekreidet und aufgebaut ist (mit dem Platzwart)\nTrikotsatz, Spielbälle und Erste-Hilfe-Tasche bereit, Kabine in Ordnung', jahr:'Inventur von Bällen, Trikots und Material\nBestellungen mit dem Vorstand abstimmen', aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 30 Min. · jährlich 1 Inventur'}),
+  AMT('Mannschaftsrat','Kasse',{ziel:'Das Mannschaftsgeld ist transparent und sauber geführt', woche:'Strafen eintragen, Einnahmen und Ausgaben buchen', spieltag:'Strafen aus dem Spiel erfassen, z. B. Karten', veranst:'Budget mit Events & Medien abstimmen\nFeier oder Mannschaftsabend abrechnen', jahr:'Kassenbericht zur Halbserie und zum Saisonende\nAbstimmung mit dem Schatzmeister des Vereins', aufwand:'wöchentlich ca. 15 Min. · Spieltag ca. 10 Min. · pro Veranstaltung ca. 1 Std. · jährlich 2 Kassenberichte'}),
+  AMT('Mannschaftsrat','Events & Medien',{ziel:'Die Mannschaft ist auch neben dem Platz ein Team', woche:'Termine und Infos in Gruppenchat und App', veranst:'Termin, Ort und Budget festlegen (Budget mit der Kasse)\nEvent-Team einteilen, durchführen und nachbereiten', jahr:'Jahresplan: Weihnachtsfeier, Mannschaftsabende, Saisonabschluss\nHelfer der Mannschaft für Vereinsveranstaltungen stellen\nFoto & Social Media als Amt besetzen und begleiten', aufwand:'wöchentlich ca. 15 Min. · pro Veranstaltung 3–5 Std., geteilt mit dem Event-Team · jährlich 1 Planungsabend'}),
+  AMT('Spieler-Amt','Vize-Kapitän',{ressort:'Kapitän', woche:'Bei Bedarf den Kapitän vertreten', aufwand:'bei Bedarf'}),
+  AMT('Spieler-Amt','Fahrdienst',{ressort:'Spielorganisation', spieltag:'Fahrgemeinschaften zu jedem Auswärtsspiel organisieren', aufwand:'zu jedem Auswärtsspiel'}),
+  AMT('Spieler-Amt','Ballwart',{ressort:'Material & Platz', woche:'Bälle zum Training mitbringen, Luftdruck prüfen', spieltag:'Spiel- und Aufwärmbälle mitbringen', aufwand:'wöchentlich + Spieltag'}),
+  AMT('Spieler-Amt','Wäschewart',{anzahl:2, ressort:'Material & Platz', spieltag:'Trikotsatz nach dem Spiel waschen und zurückbringen (im Wechsel)', aufwand:'nach jedem Spiel, im Wechsel'}),
+  AMT('Spieler-Amt','Getränkewart',{ressort:'Kasse', spieltag:'Getränke für Kabine und Schiri einkaufen und auffüllen', aufwand:'zu jedem Heimspiel'}),
+  AMT('Spieler-Amt','Event-Team',{anzahl:3, ressort:'Events & Medien', veranst:'Feiern und Mannschaftsabende vorbereiten, durchführen und aufräumen', aufwand:'pro Veranstaltung'}),
+  AMT('Spieler-Amt','Foto & Social Media',{anzahl:2, ressort:'Events & Medien', spieltag:'Fotos und kurzer Spielbericht für die Kanäle des Vereins', aufwand:'zum Spieltag'}),
+  AMT('Spieler-Amt','Statistik & Anwesenheit',{ressort:'Co-Trainer', woche:'Trainingsbeteiligung erfassen', spieltag:'Tore und Einsätze erfassen', aufwand:'wöchentlich + Spieltag'}),
+];
 const COLS = ['teams','players','contacts','events','att','posts'];
 const LS_KEY = 'sgso-teamplaner-v1';
 
@@ -611,11 +632,91 @@ function viewTeams(){
       <div class="row">
         <button type="button" class="btn small" data-act="teamfilter" data-id="${esc(t.id)}">Termine</button>
         <button type="button" class="btn small" data-act="teamplayers" data-id="${esc(t.id)}">Kader</button>
+        <button type="button" class="btn small" data-act="aemter" data-id="${esc(t.id)}">Rollen & Aufgaben${(t.aemter||[]).length ? ' ('+t.aemter.length+')' : ''}</button>
         ${t.fbUrl ? `<a class="btn small" href="${esc(t.fbUrl)}" target="_blank" rel="noopener">fussball.de</a>` : ''}
         ${S.canEdit ? `<button type="button" class="btn small" data-act="teamedit" data-id="${esc(t.id)}">Bearbeiten</button><button type="button" class="btn small" data-act="serie" data-id="${esc(t.id)}">Trainings anlegen</button><button type="button" class="btn small" data-act="importteam" data-id="${esc(t.id)}">Spielplan importieren</button>` : ''}
       </div></div>`;
   }).join('') + `</div>`;
   if(S.canEdit) h += `<button type="button" class="btn" data-act="teamedit" data-id="">+ Weitere Mannschaft</button>`;
+  return h;
+}
+
+/* ---------- Rollen & Aufgaben ---------- */
+function teamPlayers(tid){ return Object.entries(S.players).map(([id,p]) => ({id,...p})).filter(p => p.status !== 'inaktiv' && (p.teams||[]).includes(tid)).sort((a,b) => String(a.name).localeCompare(b.name) || String(a.vorname).localeCompare(b.vorname)); }
+function aTaskLines(v){ return String(v||'').split('\n').map(x => x.trim()).filter(Boolean); }
+function aOpen(a){ return Math.max(0, (+a.anzahl||1) - (a.pids||[]).filter(pid => S.players[pid]).length); }
+function aHolders(a){
+  const ps = (a.pids||[]).map(pid => S.players[pid]).filter(Boolean); const o = aOpen(a);
+  return (ps.length ? esc(ps.map(pName).join(', ')) : '') + (o ? `${ps.length ? ' · ' : ''}<span class="warn">${o} offen</span>` : '');
+}
+function aBody(a){
+  const v = a.vertr && S.players[a.vertr];
+  return `${a.ressort ? `<div class="small muted">Koordiniert von: ${esc(a.ressort)}</div>` : ''}${a.ziel ? `<div class="small"><b>Ziel:</b> ${esc(a.ziel)}</div>` : ''}`
+    + RHYTHMEN.filter(([k]) => aTaskLines(a[k]).length).map(([k,l]) => `<div><span class="lbl">${l}</span><ul style="margin:2px 0 0;padding-left:20px">${aTaskLines(a[k]).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')
+    + `${a.aufwand ? `<div class="small"><b>Aufwand:</b> ${esc(a.aufwand)}</div>` : ''}${v ? `<div class="small"><b>Vertretung:</b> ${esc(pName(v))}</div>` : ''}`;
+}
+function aCard(tid, a){
+  return `<details class="help"><summary>${esc(a.name)} <span class="small" style="font-weight:400">– ${aHolders(a) || '<span class="muted">niemand</span>'}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${aBody(a)}${S.canEdit ? `<div class="row"><button type="button" class="btn small" data-act="aedit" data-id="${esc(tid)}" data-a="${esc(a.id)}">Bearbeiten</button></div>` : ''}</div></details>`;
+}
+function myAemter(pid){
+  const out = [];
+  teamList().forEach(t => (t.aemter||[]).forEach(a => { if((a.pids||[]).includes(pid)) out.push({tid:t.id, a, vertr:false}); else if(a.vertr === pid) out.push({tid:t.id, a, vertr:true}); }));
+  return out;
+}
+function sheetAemter(tid){
+  const t = S.teams[tid]; if(!t) return '';
+  const list = t.aemter || [];
+  const plaetze = list.reduce((n,a) => n + (+a.anzahl||1), 0), offen = list.reduce((n,a) => n + aOpen(a), 0);
+  let b = list.length ? `<div class="small muted">${plaetze - offen} von ${plaetze} Plätzen besetzt. Tippe auf eine Rolle für die Aufgaben.</div>` : `<div class="small muted">Noch keine Rollen angelegt.${S.canEdit ? ' Mit der Vorlage startest du mit Trainerteam, Mannschaftsrat und Spieler-Ämtern.' : ''}</div>`;
+  const gruppen = AGRUPPEN.concat([...new Set(list.map(a => a.gruppe).filter(g => g && !AGRUPPEN.includes(g)))]);
+  gruppen.forEach(g => { const xs = list.filter(a => (a.gruppe || 'Spieler-Amt') === g); if(xs.length) b += `<b style="margin-top:4px">${esc(g)}</b>` + xs.map(a => aCard(tid, a)).join(''); });
+  if(S.canEdit){
+    b += `<div class="row" style="margin-top:4px"><button type="button" class="btn small primary" data-act="anew" data-id="${esc(tid)}">+ Rolle</button><button type="button" class="btn small" data-act="avorlage" data-id="${esc(tid)}">Vorlage Männermannschaft laden</button><button type="button" class="btn small" data-act="adienste" data-id="${esc(tid)}">Spieltagsdienste verteilen</button></div>
+      <div class="small muted">„Spieltagsdienste verteilen“ teilt bei allen kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein: ${esc(SPIELTAG_DIENSTE.join(', '))}. Wer bisher am wenigsten dran war, kommt zuerst.</div>`;
+  }
+  return sheetWrap('Rollen & Aufgaben · ' + t.name, b);
+}
+function sheetAForm(tid, aid){
+  const t = S.teams[tid]; if(!t) return '';
+  const a = aid ? clone((t.aemter||[]).find(x => x.id === aid)) : AMT('Spieler-Amt', '');
+  if(!a) return '';
+  const ps = teamPlayers(tid); (a.pids||[]).forEach(pid => { if(S.players[pid] && !ps.some(p => p.id === pid)) ps.push({id:pid, ...S.players[pid]}); });
+  const b = `<form class="f" data-form="amt" data-id="${esc(tid)}" data-a="${esc(aid||'')}">
+    <div class="f2"><div class="fld"><label for="aN">Rolle</label><input id="aN" name="name" value="${esc(a.name)}" required placeholder="z. B. Ballwart"></div><div class="fld"><label for="aG">Bereich</label><select id="aG" name="gruppe">${AGRUPPEN.map(g => `<option ${a.gruppe===g?'selected':''}>${g}</option>`).join('')}</select></div></div>
+    <div class="f2"><div class="fld"><label for="aAz">Anzahl Personen</label><input id="aAz" name="anzahl" type="number" min="1" max="20" value="${esc(a.anzahl||1)}"></div><div class="fld"><label for="aR">Koordiniert von</label><input id="aR" name="ressort" value="${esc(a.ressort||'')}" placeholder="z. B. Material & Platz"></div></div>
+    <div class="fld"><span class="lbl">Wer übernimmt die Rolle?</span><div class="checks">${ps.map(p => `<label><input type="checkbox" name="pids" value="${esc(p.id)}" ${(a.pids||[]).includes(p.id)?'checked':''}>${esc(pName(p))}</label>`).join('') || '<span class="small muted">Noch keine Spieler in dieser Mannschaft.</span>'}</div></div>
+    <div class="fld"><label for="aV">Vertretung</label><select id="aV" name="vertr"><option value="">–</option>${ps.map(p => `<option value="${esc(p.id)}" ${a.vertr===p.id?'selected':''}>${esc(pName(p))}</option>`).join('')}</select></div>
+    <div class="fld"><label for="aZ">Ziel</label><input id="aZ" name="ziel" value="${esc(a.ziel||'')}"></div>
+    <span class="small muted">Aufgaben nach Rhythmus, eine Aufgabe pro Zeile.</span>
+    ${RHYTHMEN.map(([k,l]) => `<div class="fld"><label for="a_${k}">${l}</label><textarea id="a_${k}" name="${k}" rows="3">${esc(a[k]||'')}</textarea></div>`).join('')}
+    <div class="fld"><label for="aAw">Aufwand (Richtwert)</label><input id="aAw" name="aufwand" value="${esc(a.aufwand||'')}" placeholder="z. B. wöchentlich ca. 30 Min. · Spieltag ca. 15 Min."></div>
+    <button class="btn primary" type="submit">Speichern</button>${aid ? `<button type="button" class="btn danger" data-act="adel" data-id="${esc(tid)}" data-a="${esc(aid)}">Rolle löschen</button>` : ''}
+    <button type="button" class="btn" data-act="aemter" data-id="${esc(tid)}">Zurück zur Übersicht</button></form>`;
+  return sheetWrap(aid ? a.name + ' bearbeiten' : 'Neue Rolle', b);
+}
+function planDienste(tid){
+  const t0 = todayStr();
+  const games = Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => e.typ === 'spiel' && e.heim && evTeams(e).includes(tid) && e.datum >= t0 && e.status !== 'abgesagt' && !(e.dienste||[]).some(d => SPIELTAG_DIENSTE.includes(d.name))).sort((a,b) => (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')));
+  const ps = teamPlayers(tid).filter(p => !STAFF.includes(p.rolle)).map(p => p.id);
+  const cnt = {}; ps.forEach(pid => cnt[pid] = 0);
+  Object.values(S.events).forEach(e => { if(!evTeams(e).includes(tid)) return; new Set((e.dienste||[]).filter(d => SPIELTAG_DIENSTE.includes(d.name)).map(d => d.pid)).forEach(pid => { if(pid in cnt) cnt[pid]++; }); });
+  const plan = !ps.length ? [] : games.map(g => {
+    const pick = ps.slice().sort((a,b) => cnt[a] - cnt[b]).slice(0, 2); pick.forEach(pid => cnt[pid]++);
+    const p1 = pick[0], p2 = pick[1] || pick[0];
+    return {id:g.id, dienste:[{name:SPIELTAG_DIENSTE[0], pid:p1}, {name:SPIELTAG_DIENSTE[3], pid:p1}, {name:SPIELTAG_DIENSTE[1], pid:p2}, {name:SPIELTAG_DIENSTE[2], pid:p2}]};
+  });
+  return {plan, spieler: ps.length};
+}
+function viewAufgaben(){
+  const m = me();
+  let h = back + `<h2 style="font-size:24px">Meine Aufgaben</h2>`;
+  if(!m) return h + `<div class="card empty"><b>Wer bist du?</b>Wähle deinen Namen, dann siehst du deine Rollen und Dienste.<div style="margin-top:12px"><button type="button" class="btn primary" data-act="whoami">Namen wählen</button></div></div>`;
+  const mine = myAemter(S.meId);
+  h += mine.length ? mine.map(x => `<div class="card pad" style="border-left:4px solid ${esc(S.teams[x.tid]?.farbe||'#888')};display:flex;flex-direction:column;gap:8px"><div class="row between"><h3 style="font-size:20px">${esc(x.a.name)}${x.vertr ? ' <span class="small muted" style="font-weight:400">(Vertretung)</span>' : ''}</h3>${tchip(x.tid)}</div>${aBody(x.a)}</div>`).join('')
+    : `<div class="card empty"><b>Noch keine Rolle</b>Die Rollen werden unter Mannschaften → „Rollen & Aufgaben“ verteilt.</div>`;
+  const t0 = todayStr();
+  const ds = Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => e.datum >= t0 && e.status !== 'abgesagt' && (e.dienste||[]).some(d => d.pid === S.meId)).sort((a,b) => (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')));
+  h += `<h3 style="font-size:20px">Meine nächsten Dienste</h3>` + (ds.length ? `<div class="list">${ds.map(e => { const d = parseD(e.datum); return `<button type="button" class="btn" data-act="ev" data-id="${esc(e.id)}" style="justify-content:flex-start;text-align:left;flex-wrap:wrap">${esc(WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'. · '+evTitle(e))}: <b>${esc(e.dienste.filter(x => x.pid === S.meId).map(x => x.name).join(', '))}</b></button>`; }).join('')}</div>` : `<div class="small muted">Keine Dienste eingeteilt.</div>`);
   return h;
 }
 
@@ -629,7 +730,9 @@ function viewMehr(){
   if(S.sub === 'export') return viewExport();
   if(S.sub === 'einstellungen') return viewSettings();
   if(S.sub === 'zugaenge') return viewZugaenge();
+  if(S.sub === 'aufgaben') return viewAufgaben();
   const tiles = [
+    ['aufgaben','Meine Aufgaben','Rollen, Ämter und Dienste', true],
     ['pinnwand','Pinnwand','Infos an Mannschaften', true],
     ['import','fussball.de-Import','Spielplan einfügen oder .ics laden', S.canEdit],
     ['statistik','Trainingsbeteiligung','Zu- und Absagen je Spieler', true],
@@ -846,7 +949,7 @@ function closeSheet(){ S.sheet = null; $('#sheetRoot').innerHTML = ''; }
 function sheetWrap(title, body){ return `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button type="button" class="x" data-act="close" aria-label="Schließen">×</button></div><div class="sheet-b">${body}</div></div></div>`; }
 function renderSheet(liveOnly){
   const sh = S.sheet; if(!sh) return;
-  if(liveOnly && !['event','player'].includes(sh.type)) return;
+  if(liveOnly && !['event','player','aemter'].includes(sh.type)) return;
   const root = $('#sheetRoot'); const body = root.querySelector('.sheet-b'); const st = body ? body.scrollTop : 0;
   let html = '';
   if(sh.type === 'event') html = sheetEvent(sh.id);
@@ -856,6 +959,8 @@ function renderSheet(liveOnly){
   else if(sh.type === 'tform') html = sheetTForm(sh.id);
   else if(sh.type === 'serie') html = sheetSerie(sh.id);
   else if(sh.type === 'whoami') html = sheetWho();
+  else if(sh.type === 'aemter') html = sheetAemter(sh.id);
+  else if(sh.type === 'aform') html = sheetAForm(sh.id, sh.extra && sh.extra.aid);
   if(!html){ closeSheet(); return; }
   root.innerHTML = html;
   const nb = root.querySelector('.sheet-b'); if(nb && body) nb.scrollTop = st;
@@ -930,6 +1035,7 @@ function sheetPlayer(id){
     ${showC && (c.loginEmails||[]).length ? `<dt>App-Zugang</dt><dd>${esc(c.loginEmails.join(', '))}</dd>` : ''}${showC && !(c.loginEmails||[]).length ? `<dt>App-Zugang</dt><dd class="warn">keine Login-E-Mail hinterlegt</dd>` : ''}
     ${p.notiz && showC ? `<dt>Notiz</dt><dd style="white-space:pre-wrap">${esc(p.notiz)}</dd>` : ''}
     <dt>Beteiligung</dt><dd>${evs.length ? `${y} von ${evs.length} Terminen zugesagt (90 Tage)` : 'noch keine Termine'}</dd></dl>`;
+  const rollen = myAemter(id); if(rollen.length) b += `<div class="small"><span class="lbl">Rollen</span> ${rollen.map(x => esc(x.a.name + (x.vertr ? ' (Vertretung)' : '')) + ' ' + tchip(x.tid)).join(' · ')}</div>`;
   if(fits.length) b += `<div class="small">${fits.map(x => `<div>${esc(S.teams[x.t]?.name||'')}: <span class="${x.f.lvl==='warn'?'warn':'muted'}">${esc(x.f.txt)}</span></div>`).join('')}</div>`;
   b += `<div class="row">${S.isStaff || S.myPlayers.includes(id) ? `<button type="button" class="btn ${S.meId===id?'':'primary'}" data-act="setme" data-id="${esc(id)}">${S.meId===id ? 'Ausgewählt' : (S.isStaff ? 'Das bin ich' : 'Auswählen')}</button>` : ''}${S.canEdit ? `<button type="button" class="btn" data-act="pinvite" data-id="${esc(id)}">Einladung kopieren</button><button type="button" class="btn" data-act="pedit" data-id="${esc(id)}">Bearbeiten</button><button type="button" class="btn danger" data-act="pdel" data-id="${esc(id)}">Löschen</button>` : ''}</div>`;
   if(S.canEdit) b += `<div class="small muted">„Einladung kopieren“ erzeugt einen Text mit Link und Login-E-Mail zum Weiterleiten per WhatsApp oder Mail.</div>`;
@@ -1050,6 +1156,17 @@ document.addEventListener('click', async ev => {
       case 'teamfilter': S.view = 'termine'; S.f.team = id; S.f.scope = 'alle'; render(); break;
       case 'teamplayers': S.view = 'spieler'; S.pf.team = id; render(); break;
       case 'serie': openSheet('serie', id); break;
+      case 'aemter': openSheet('aemter', id); break;
+      case 'anew': openSheet('aform', id, {}); break;
+      case 'aedit': openSheet('aform', id, {aid: el.dataset.a}); break;
+      case 'adel': { const a = (S.teams[id].aemter||[]).find(x => x.id === el.dataset.a); askConfirm(`Rolle „${a ? a.name : ''}“ löschen?`, 'Löschen', async () => { const t = clone(S.teams[id]); t.aemter = (t.aemter||[]).filter(x => x.id !== el.dataset.a); await put('teams', id, t); openSheet('aemter', id); toast('Rolle gelöscht.'); }); break; }
+      case 'avorlage': { const have = new Set((S.teams[id].aemter||[]).map(a => norm(a.name))); const neu = AEMTER_VORLAGE.filter(a => !have.has(norm(a.name)));
+        if(!neu.length){ toast('Alle Rollen der Vorlage sind schon angelegt.'); break; }
+        askConfirm(`${neu.length} Rollen aus der Vorlage hinzufügen (Trainerteam, Mannschaftsrat, Spieler-Ämter)? Bestehende Rollen bleiben unverändert.`, 'Hinzufügen', async () => { const t = clone(S.teams[id]); t.aemter = (t.aemter||[]).concat(neu.map(a => ({...clone(a), id:uid()}))); await put('teams', id, t); openSheet('aemter', id); toast(neu.length + ' Rollen angelegt. Jetzt Personen zuordnen.'); }); break; }
+      case 'adienste': { const {plan, spieler} = planDienste(id);
+        if(!spieler){ toast('Keine aktiven Spieler in dieser Mannschaft.'); break; }
+        if(!plan.length){ toast('Keine kommenden Heimspiele ohne Spieltagsdienste gefunden.'); break; }
+        askConfirm(`${plan.length} kommende Heimspiele ohne Spieltagsdienste gefunden. Je 2 Spieler im Wechsel einteilen?`, 'Einteilen', async () => { await batch(plan, x => { const e = clone(S.events[x.id]); e.dienste = (e.dienste||[]).concat(x.dienste); return put('events', x.id, e); }); toast('Dienste für ' + plan.length + ' Heimspiele eingeteilt.'); }); break; }
       case 'importteam': S.view = 'mehr'; S.sub = 'import'; S.imp.team = id; render(); break;
       case 'sub': S.view = 'mehr'; S.sub = el.dataset.sub || null; if(S.sub === 'zugaenge'){ S.roles = null; loadRoles(); } render(); $('#main').scrollTop = 0; break;
       case 'impparse': { const rows = parseFbText(S.imp.text, ownKeys(S.club)); S.imp.rows = classifyRows(rows, S.imp.team); toast(rows.length ? rows.length + ' Spiele erkannt.' : 'Keine Spiele erkannt. Text prüfen oder „Mit Claude erkennen“ nutzen.'); render(); break; }
@@ -1134,6 +1251,13 @@ document.addEventListener('submit', async ev => {
       if(c.tel || c.mail || c.eltern || c.elternTel || c.elternMail || c.loginEmails.length || S.contacts[nid]) await put('contacts', nid, c);
       await syncLogins(nid, oldLogins, c.loginEmails);
       toast('Gespeichert.'); openSheet('player', nid);
+    } else if(f.dataset.form === 'amt'){
+      const t = clone(S.teams[id]); const list = t.aemter || []; const aid = f.dataset.a;
+      const old = list.find(x => x.id === aid) || {};
+      const pids = [...f.querySelectorAll('input[name=pids]:checked')].map(x => x.value);
+      const a = {...old, id: aid || uid(), name:d.name, gruppe:d.gruppe, anzahl: Math.max(1, +d.anzahl || 1), ressort:d.ressort||'', pids, vertr:d.vertr||'', ziel:d.ziel||'', woche:d.woche||'', spieltag:d.spieltag||'', veranst:d.veranst||'', jahr:d.jahr||'', aufwand:d.aufwand||''};
+      const i = list.findIndex(x => x.id === a.id); if(i >= 0) list[i] = a; else list.push(a);
+      t.aemter = list; await put('teams', id, t); toast('Rolle gespeichert.'); openSheet('aemter', id);
     } else if(f.dataset.form === 'team'){
       const base = id ? clone(S.teams[id]) : {order: teamList().length + 1};
       const training = [0,1,2].map(i => ({tag: d['tag'+i], von: d['von'+i], bis: d['bis'+i], ort: d['ort'+i]})).filter(x => x.tag !== '' && x.von).map(x => ({...x, tag:+x.tag}));
