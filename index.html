@@ -376,7 +376,7 @@ const LS_KEY = 'sgso-teamplaner-v1';
 
 const S = {
   mode:'loading', note:'', canEdit:false, attWrite:false, readOnlyHit:false,
-  auth:'loading', authMode:'login', authMsg:'', email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null,
+  auth:'loading', authMode:'login', authMsg:'', verifySent:0, verifyErr:'', verifyBusy:false, email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null,
   club:{...DEFAULT_CLUB}, teams:{}, players:{}, contacts:{}, events:{}, att:{}, posts:{},
   meId:null, view:'termine', sub:null,
   f:{scope:'alle', team:'', typ:'', zeit:'kommend'}, pf:{q:'', team:'', inaktiv:false},
@@ -1139,7 +1139,8 @@ document.addEventListener('click', async ev => {
       case 'authmode': S.authMode = S.authMode === 'register' ? 'login' : 'register'; S.authMsg = ''; render(); break;
       case 'authreset': { const m = ($('#aMail') && $('#aMail').value.trim()) || ''; if(!m){ S.authMsg = 'Bitte zuerst die E-Mail-Adresse eintragen.'; render(); break; } try { await sendPasswordResetEmail(auth, m); S.authMsg = 'Link zum Zurücksetzen wurde an ' + m + ' gesendet (auch im Spam schauen).'; } catch(e){ S.authMsg = authErr(e); } S.loginEmail = m; render(); break; }
       case 'authcheck': { if(auth.currentUser){ await auth.currentUser.reload(); S.authMsg = ''; await resolveAccess(); if(S.auth === 'verify'){ S.authMsg = 'Noch nicht bestätigt. Bitte den Link in der E-Mail öffnen.'; render(); } } break; }
-      case 'authresend': { try { await sendEmailVerification(auth.currentUser, {url: APP_URL}); S.authMsg = 'Bestätigungslink erneut gesendet.'; } catch(e){ S.authMsg = authErr(e); } render(); break; }
+      case 'authresend': await sendVerify(auth.currentUser, true); break;
+      case 'authgoogleinstead': closeSheet(); await signOut(auth); S.authMode = 'login'; S.authMsg = 'Tipp: Mit „Mit Google anmelden“ brauchst du keine Bestätigungsmail.'; render(); break;
       case 'authsetup': { el.disabled = true; try { await doSetup(); } catch(e){ console.error(e); S.authMsg = 'Einrichtung fehlgeschlagen. Sind die Firestore-Regeln veröffentlicht?'; render(); } break; }
       case 'logout': closeSheet(); await pushCleanup(); pushInitDone = false; S.push = null; await signOut(auth); break;
       case 'pushon': await enablePush(); break;
@@ -1221,7 +1222,7 @@ document.addEventListener('submit', async ev => {
     if(f.dataset.form === 'login' || f.dataset.form === 'register'){
       S.loginEmail = d.mail; S.authMsg = '';
       try {
-        if(f.dataset.form === 'register'){ const cred = await createUserWithEmailAndPassword(auth, d.mail, d.pw); await sendEmailVerification(cred.user, {url: APP_URL}); }
+        if(f.dataset.form === 'register'){ await createUserWithEmailAndPassword(auth, d.mail, d.pw); /* Bestätigungsmail sendet resolveAccess() */ }
         else await signInWithEmailAndPassword(auth, d.mail, d.pw);
       } catch(e){ S.authMsg = authErr(e); render(); }
       return;
@@ -1377,14 +1378,50 @@ function authErr(e){
   if(c.includes('popup-closed') || c.includes('cancelled-popup')) return 'Anmeldung abgebrochen.';
   if(c.includes('unauthorized-domain')) return 'Diese Adresse ist in Firebase nicht freigegeben (Authentication → Einstellungen → Autorisierte Domains).';
   if(c.includes('operation-not-allowed')) return 'Diese Anmeldeart ist in Firebase noch nicht aktiviert.';
-  return 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.';
+  if(c.includes('continue-uri')) return 'Die App-Adresse ist in Firebase nicht als autorisierte Domain eingetragen.';
+  if(c.includes('quota-exceeded')) return 'Das Tageslimit für E-Mails von Firebase ist erreicht. Bitte morgen erneut versuchen oder mit Google anmelden.';
+  if(c.includes('network-request-failed')) return 'Keine Internetverbindung. Bitte erneut versuchen.';
+  return 'Das hat nicht geklappt' + (c ? ' (Fehlercode: ' + c + ')' : '') + '. Bitte erneut versuchen.';
+}
+/* Bestätigungsmail senden – mit Rückfall ohne Weiterleitungs-Link und Schutz vor zu häufigem Senden */
+async function sendVerify(user, force){
+  if(!user || user.emailVerified) return;
+  const key = 'sgso-verify-at-' + (user.email || '').toLowerCase();
+  const last = +(lsGet(key) || 0);
+  if(Date.now() - last < (force ? 30e3 : 10*60e3)){ if(force){ S.verifyErr = 'Bitte ' + Math.ceil((30e3 - (Date.now() - last))/1000) + ' Sekunden warten, bevor du erneut sendest.'; render(); } return; }
+  S.verifyBusy = true; S.verifyErr = ''; render();
+  try {
+    try { await sendEmailVerification(user, {url: APP_URL}); }
+    catch(e){
+      const c = (e && e.code) || '';
+      if(c.includes('continue-uri') || c.includes('unauthorized-domain')) await sendEmailVerification(user);
+      else throw e;
+    }
+    S.verifySent = Date.now(); lsSet(key, String(S.verifySent));
+  } catch(e){ console.error('Bestätigungsmail', e); S.verifyErr = authErr(e); }
+  S.verifyBusy = false; render();
 }
 function viewAuth(){
   const crest = `<div class="crest" style="width:56px;height:56px;font-size:20px;border-radius:14px">${esc(String(S.club.name||'SG').replace(/[^A-Za-zÄÖÜ]/g,'').slice(0,4).toUpperCase())}</div>`;
   const head = `<div class="row" style="gap:14px">${crest}<div><h2 style="font-size:28px">${esc(S.club.name || 'SGSO')} Teamplaner</h2><div class="muted small">Termine, Kader und Zusagen deiner Mannschaft</div></div></div>`;
   const msg = S.authMsg ? `<div class="banner">${esc(S.authMsg)}</div>` : '';
   if(S.auth === 'loading') return `<div class="empty"><b>Lädt…</b></div>`;
-  if(S.auth === 'verify') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>E-Mail bestätigen</b><span>Wir haben einen Bestätigungslink an <b>${esc(S.email)}</b> geschickt. Bitte den Link öffnen (auch im Spam-Ordner schauen) und dann hier tippen:</span><button type="button" class="btn primary" data-act="authcheck">Ich habe bestätigt</button><div class="row"><button type="button" class="btn small" data-act="authresend">Link erneut senden</button><button type="button" class="btn small" data-act="logout">Abmelden</button></div></div>`;
+  if(S.auth === 'verify'){
+    const sentTxt = S.verifyBusy ? 'Bestätigungsmail wird gesendet …'
+      : S.verifyErr ? ''
+      : S.verifySent ? `Bestätigungslink gesendet an <b>${esc(S.email)}</b> (${new Date(S.verifySent).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr).`
+      : `Für <b>${esc(S.email)}</b> fehlt noch die Bestätigung. Tippe auf „Bestätigungsmail senden“.`;
+    return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>E-Mail bestätigen</b>
+      ${sentTxt ? `<span>${sentTxt}</span>` : ''}${S.verifyErr ? `<div class="banner">${esc(S.verifyErr)}</div>` : ''}
+      <button type="button" class="btn primary" data-act="authcheck">Ich habe den Link geöffnet</button>
+      <div class="row"><button type="button" class="btn small" data-act="authresend" ${S.verifyBusy ? 'disabled' : ''}>${S.verifySent ? 'Erneut senden' : 'Bestätigungsmail senden'}</button><button type="button" class="btn small" data-act="logout">Abmelden</button></div>
+      <details class="help"><summary>Keine Mail bekommen?</summary><ul class="small" style="margin:8px 0 0;padding-left:18px">
+        <li>Absender ist <b>noreply@sgso-teamplaner-dcf68.firebaseapp.com</b>, Betreff „Bestätigen Sie Ihre E-Mail-Adresse“ o. ä. Danach im Postfach suchen.</li>
+        <li>Neben „Spam“ auch die Ordner „Werbung“, „Unbekannt“ bzw. „Sonstiges“ prüfen (z. B. bei GMX, web.de, T-Online, Outlook).</li>
+        <li>Die Mail kann einige Minuten brauchen. Nicht mehrmals hintereinander senden.</li>
+        <li>Am schnellsten: Abmelden und <b>„Mit Google anmelden“</b> nutzen. Dafür ist keine Bestätigungsmail nötig.</li>
+      </ul><button type="button" class="btn small" style="margin-top:8px" data-act="authgoogleinstead">Abmelden und mit Google anmelden</button></details></div>`;
+  }
   if(S.auth === 'setup') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ersteinrichtung</b><span>Die App ist noch leer. Du wirst als <b>Vereins-Admin</b> eingetragen (${esc(S.email)}) und die Mannschaften Männer, Alte Herren, A-, B- und C-Jugend werden angelegt. Danach kannst du Trainer freischalten und Spieler einladen.</span><button type="button" class="btn primary" data-act="authsetup">Als Admin einrichten</button><button type="button" class="btn small" data-act="logout">Abmelden</button></div>`;
   if(S.auth === 'noaccess') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Noch nicht freigeschaltet</b><span>Du bist als <b>${esc(S.email)}</b> angemeldet, aber diese E-Mail ist noch keinem Spieler zugeordnet. Bitte deinem Trainer genau diese Adresse geben. Er trägt sie beim Spieler unter „Login-E-Mails“ ein.</span><button type="button" class="btn primary" data-act="authcheck">Erneut prüfen</button><button type="button" class="btn small" data-act="logout">Mit anderer E-Mail anmelden</button></div>`;
   const reg = S.authMode === 'register';
@@ -1404,7 +1441,7 @@ function viewAuth(){
 async function resolveAccess(){
   const u = auth.currentUser; if(!u){ S.auth = 'out'; render(); return; }
   S.email = (u.email || '').toLowerCase();
-  if(!u.emailVerified){ S.auth = 'verify'; render(); return; }
+  if(!u.emailVerified){ S.auth = 'verify'; render(); sendVerify(u, false); return; }
   try {
     await u.getIdToken(true);
     const [r, l, setup] = await Promise.all([getDoc(doc(fs, 'roles', S.email)), getDoc(doc(fs, 'logins', S.email)), getDoc(doc(fs, 'config', 'setup'))]);
@@ -1471,7 +1508,7 @@ function init(){
   S.auth = 'loading'; render();
   getRedirectResult(auth).catch(e => { S.authMsg = authErr(e); render(); });
   onAuthStateChanged(auth, u => {
-    if(!u){ stopAll(); S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; COLS.forEach(c => S[c] = {}); render(); return; }
+    if(!u){ stopAll(); S.verifySent = 0; S.verifyErr = ''; S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; COLS.forEach(c => S[c] = {}); render(); return; }
     resolveAccess();
   });
 }
