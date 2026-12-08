@@ -1476,9 +1476,11 @@ function subscribeAll(){
   stopAll();
   const pending = new Set(['teams','players','events']);
   const timer = setTimeout(() => { if(pending.size){ S.note = 'Die Vereinsdaten sind noch nicht erreichbar. Verbindung prüfen; Angezeigtes ist eventuell nicht aktuell.'; scheduleRender(); } }, 10000);
+  // Ohne includeMetadataChanges meldet Firestore den Wechsel „aus dem Cache“ → „vom Server“ nicht,
+  // wenn sich nichts geändert hat (z. B. leere Spielerliste). Darum lauschen die Listener auch auf Metadaten.
   const loaded = (k, snap) => { if(!snap.metadata.fromCache && pending.delete(k) && !pending.size){ clearTimeout(timer); if(S.note.startsWith('Die Vereinsdaten')) S.note = ''; scheduleRender(); } };
   const onErr = col => e => { console.error(col, e); S.note = e.code === 'permission-denied' ? 'Keine Leserechte für „'+col+'“. Firestore-Regeln prüfen.' : 'Verbindung unterbrochen. Seite neu laden.'; scheduleRender(); };
-  const listen = (q, col, list) => (list || unsubs).push(onSnapshot(q, snap => { const o = {}; snap.forEach(d => o[d.id] = d.data()); S[col] = o; loaded(col, snap); if(col === 'players') onPlayers(); scheduleRender(); if(S.sheet) requestAnimationFrame(() => renderSheet(true)); }, onErr(col)));
+  const listen = (q, col, list) => (list || unsubs).push(onSnapshot(q, {includeMetadataChanges: true}, snap => { const o = {}; snap.forEach(d => o[d.id] = d.data()); S[col] = o; loaded(col, snap); if(col === 'players') onPlayers(); scheduleRender(); if(S.sheet) requestAnimationFrame(() => renderSheet(true)); }, onErr(col)));
   unsubs.push(onSnapshot(doc(fs, 'config', 'club'), s => { S.club = {...DEFAULT_CLUB, ...(s.exists() ? s.data() : {})}; scheduleRender(); initPush(); }, () => {}));
   listen(collection(fs, 'teams'), 'teams');
   listen(collection(fs, 'players'), 'players');
