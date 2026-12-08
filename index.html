@@ -353,24 +353,62 @@ const SPIELTAG_DIENSTE = ['Abkreiden & Platzaufbau','Bälle & Trikots','Schiri &
 const DIENSTE = [...SPIELTAG_DIENSTE,'Trikotwäsche','Fahrdienst','Kuchen / Verkauf','Linienrichter'];
 const RHYTHMEN = [['woche','Wöchentlich'],['spieltag','Zum Spieltag'],['veranst','Pro Veranstaltung'],['jahr','Jährlich / pro Saison']];
 const AGRUPPEN = ['Trainerteam','Mannschaftsrat','Spieler-Amt'];
-const AMT = (gruppe, name, o) => ({gruppe, name, anzahl:1, ressort:'', ziel:'', woche:'', spieltag:'', veranst:'', jahr:'', aufwand:'', pids:[], vertr:'', ...o});
+const AMT = (gruppe, name, o) => ({gruppe, name, anzahl:1, ressort:'', verein:'', ziel:'', woche:'', spieltag:'', veranst:'', jahr:'', aufwand:'', pids:[], vertr:'', ...o});
 const AEMTER_VORLAGE = [
   AMT('Trainerteam','Trainer',{ziel:'Sportliche Entwicklung und Leistung der Mannschaft', woche:'Training planen und leiten\nSpielergespräche, Abstimmung mit Co-Trainer und Kapitän', spieltag:'Kader, Aufstellung und Taktik\nAufstellung im DFB-Net-Spielbericht eintragen (mit dem Kapitän)', jahr:'Saisonvorbereitung und Testspiele planen\nKaderplanung mit dem Vorstand: Zu- und Abgänge', aufwand:'wöchentlich alle Trainingseinheiten plus Planung · Spieltag ca. 3 Std. · jährlich Saison- und Kaderplanung'}),
   AMT('Trainerteam','Co-Trainer',{ziel:'Den Trainer entlasten und vertreten', woche:'Trainingsteile übernehmen, z. B. Aufwärmen oder Gruppenarbeit\nAmt Statistik & Anwesenheit koordinieren', spieltag:'Bank betreuen, Auswechslungen\nDen Trainer bei Abwesenheit vertreten', jahr:'Saisonvorbereitung mitplanen\nFortbildung, z. B. Trainerlizenz', aufwand:'wöchentlich Trainingsteile · Spieltag ca. 3 Std. · jährlich Vorbereitung und Fortbildung'}),
-  AMT('Mannschaftsrat','Kapitän',{ziel:'Stimme der Mannschaft und Bindeglied zu Trainer und Vorstand', woche:'Ansprechpartner für Mannschaft und Trainer, Stimmung und Konflikte im Blick\nEinmal im Monat: Treffen des Mannschaftsrats leiten (ca. 30 Min.)', spieltag:'Schiedsrichter begrüßen, Platzwahl\nSpielbericht mit dem Trainer prüfen', jahr:'Mannschaftssitzung zum Saisonstart und zur Halbserie leiten\nNeuzugangs-Pate: neue Spieler zu Saisonbeginn einbinden', aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 15 Min. extra · jährlich 2 Mannschaftssitzungen'}),
-  AMT('Mannschaftsrat','Spielorganisation',{ziel:'Jeder Spieltag ist rechtzeitig organisiert', woche:'Zu- und Absagen für das nächste Spiel abfragen\nSpielplanänderungen und Verlegungen mit Gegner und Staffelleiter klären', spieltag:'Treffpunkt und Uhrzeit mitteilen\nDie eingeteilten Spieler an ihren Dienst erinnern\nFahrdienst für Auswärtsspiele anstoßen', jahr:'Mannschaftsmeldung im DFB-Net vor der Saison\nSpielberechtigungen neuer Spieler (mit dem Passwesen des Vereins)\nDienstplan für Hin- und Rückrunde erstellen', aufwand:'wöchentlich ca. 1 Std. · Spieltag ca. 15 Min. · jährlich 2 Abende vor Saison und Rückrunde'}),
-  AMT('Mannschaftsrat','Material & Platz',{ziel:'Bälle, Trikots, Platz und Kabine sind spielbereit', woche:'Bälle prüfen: Bestand und Luftdruck\nRücklauf der Trikotwäsche kontrollieren', spieltag:'Sicherstellen, dass abgekreidet und aufgebaut ist (mit dem Platzwart)\nTrikotsatz, Spielbälle und Erste-Hilfe-Tasche bereit, Kabine in Ordnung', jahr:'Inventur von Bällen, Trikots und Material\nBestellungen mit dem Vorstand abstimmen', aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 30 Min. · jährlich 1 Inventur'}),
-  AMT('Mannschaftsrat','Kasse',{ziel:'Das Mannschaftsgeld ist transparent und sauber geführt', woche:'Strafen eintragen, Einnahmen und Ausgaben buchen', spieltag:'Strafen aus dem Spiel erfassen, z. B. Karten', veranst:'Budget mit Events & Medien abstimmen\nFeier oder Mannschaftsabend abrechnen', jahr:'Kassenbericht zur Halbserie und zum Saisonende\nAbstimmung mit dem Schatzmeister des Vereins', aufwand:'wöchentlich ca. 15 Min. · Spieltag ca. 10 Min. · pro Veranstaltung ca. 1 Std. · jährlich 2 Kassenberichte'}),
-  AMT('Mannschaftsrat','Events & Medien',{ziel:'Die Mannschaft ist auch neben dem Platz ein Team', woche:'Termine und Infos in Gruppenchat und App', veranst:'Termin, Ort und Budget festlegen (Budget mit der Kasse)\nEvent-Team einteilen, durchführen und nachbereiten', jahr:'Jahresplan: Weihnachtsfeier, Mannschaftsabende, Saisonabschluss\nHelfer der Mannschaft für Vereinsveranstaltungen stellen\nFoto & Social Media als Amt besetzen und begleiten', aufwand:'wöchentlich ca. 15 Min. · pro Veranstaltung 3–5 Std., geteilt mit dem Event-Team · jährlich 1 Planungsabend'}),
+  /* Mannschaftsrat nach dem Vereins-Organigramm: Jeder Sitz ist die Schnittstelle der Mannschaft zu einem Bereich des (erweiterten) Vorstands */
+  AMT('Mannschaftsrat','Kapitän',{verein:'Vorstand (Präsident, stellv. Vorsitzender) · Männertrainer', ziel:'Stimme der Mannschaft und Bindeglied zu Trainer und Vorstand',
+    woche:'Ansprechpartner für Mannschaft und Trainer, Stimmung und Konflikte im Blick\nEinmal im Monat: Treffen des Mannschaftsrats leiten (ca. 30 Min.)',
+    spieltag:'Schiedsrichter begrüßen, Platzwahl\nSpielbericht mit dem Trainer prüfen',
+    veranst:'Mannschaft bei Ehrungen und Vereinsanlässen vertreten',
+    jahr:'Mannschaftssitzung zum Saisonstart und zur Halbserie\nAnliegen der Mannschaft in den Vorstand einbringen (1–2× pro Saison)\nEhrungen und Jubiläen beim Präsidenten vorschlagen',
+    aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 15 Min.'}),
+  AMT('Mannschaftsrat','Spielbetrieb',{verein:'Sportwart · Spielplan', ziel:'Jeder Spieltag und jedes Training ist rechtzeitig organisiert',
+    woche:'Zu- und Absagen für das nächste Spiel nachhalten\nSpielverlegungen und Spielplanänderungen an den Spielplan-Verantwortlichen melden\nTrainingszeiten und Platzbelegung mit dem Sportwart abstimmen',
+    spieltag:'Treffpunkt und Uhrzeit mitteilen\nDie eingeteilten Spieler an ihren Dienst erinnern\nFahrdienst für Auswärtsspiele anstoßen\nMit dem Materialwart prüfen: Trikots, Bälle, Erste-Hilfe-Tasche, Kabine',
+    jahr:'Mannschaftsmeldung und Spielberechtigungen mit dem Sportwart klären\nTestspiele und Hallenturniere mit Trainer und Sportwart anmelden\nTrainingslager und Auslandsspiel mit dem Sportwart vorbereiten',
+    aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 15 Min.'}),
+  AMT('Mannschaftsrat','Finanzen & Sponsoring',{verein:'Schatzmeister · Sponsoring', ziel:'Mannschaftsgeld transparent, Sponsoren der Mannschaft gut betreut',
+    woche:'Mannschaftskasse führen: Strafen, Einnahmen und Ausgaben buchen',
+    spieltag:'Strafen aus dem Spiel erfassen, z. B. Karten',
+    veranst:'Budget für Feiern und Mannschaftsabende festlegen und abrechnen\nTeilnehmerbeiträge, z. B. Trainingslager, mit dem Schatzmeister einsammeln',
+    jahr:'Kassenbericht zur Halbserie und zum Saisonende an Mannschaft und Schatzmeister\nSponsoren-Kontakte aus der Mannschaft an Sponsoring weitergeben, z. B. Trikot- oder Ballsponsor\nDank an Sponsoren organisieren, z. B. Mannschaftsfoto mit Sponsor',
+    aufwand:'wöchentlich ca. 15 Min. · Saisonende ca. 2 Std.'}),
+  AMT('Mannschaftsrat','Veranstaltungen & Medien',{verein:'Veranstaltungen · Öffentlichkeitsarbeit', ziel:'Die Mannschaft ist neben dem Platz ein Team und im Verein sichtbar',
+    woche:'Termine und Infos in Gruppenchat und App',
+    spieltag:'Fotos und kurzen Spielbericht für die Vereinskanäle sicherstellen (Amt Foto & Social Media)',
+    veranst:'Helfer der Mannschaft für Vereinsveranstaltungen stellen: Knutfest, Hexenbrennen, Jugendsporttag, Oktoberfest, Weihnachtsfeier\nMannschaftsabende planen: Termin, Ort und Budget (mit Finanzen)',
+    jahr:'Jahresplan mit den Veranstaltungsverantwortlichen des Vereins abstimmen\nSaisonabschluss und Weihnachtsfeier der Mannschaft organisieren',
+    aufwand:'pro Veranstaltung 2–4 Std.'}),
+  AMT('Mannschaftsrat','Mitglieder & Nachwuchs',{verein:'Mitgliedergewinnung · Jugendabteilungsleiter · Weiterbildung/Schulung', ziel:'Der Kader ist langfristig gesichert, neue Spieler sind schnell integriert',
+    woche:'Neue Spieler und Probetrainierende begrüßen und einbinden',
+    veranst:'Beim Jugendsporttag unterstützen: Männer als Vorbilder für den Nachwuchs',
+    jahr:'Übergang der A-Jugend zu den Männern mit dem Jugendabteilungsleiter planen, z. B. Probetrainings\nSpieler werben und Mitgliedsanträge mit der Mitgliedergewinnung abstimmen\nInteressierte für Trainer- und Schiedsrichterlehrgänge an Weiterbildung/Schulung melden\nEhemalige und passive Spieler ansprechen',
+    aufwand:'monatlich ca. 1 Std.'}),
   AMT('Spieler-Amt','Vize-Kapitän',{ressort:'Kapitän', woche:'Bei Bedarf den Kapitän vertreten', aufwand:'bei Bedarf'}),
-  AMT('Spieler-Amt','Fahrdienst',{ressort:'Spielorganisation', spieltag:'Fahrgemeinschaften zu jedem Auswärtsspiel organisieren', aufwand:'zu jedem Auswärtsspiel'}),
-  AMT('Spieler-Amt','Ballwart',{ressort:'Material & Platz', woche:'Bälle zum Training mitbringen, Luftdruck prüfen', spieltag:'Spiel- und Aufwärmbälle mitbringen', aufwand:'wöchentlich + Spieltag'}),
-  AMT('Spieler-Amt','Wäschewart',{anzahl:2, ressort:'Material & Platz', spieltag:'Trikotsatz nach dem Spiel waschen und zurückbringen (im Wechsel)', aufwand:'nach jedem Spiel, im Wechsel'}),
-  AMT('Spieler-Amt','Getränkewart',{ressort:'Kasse', spieltag:'Getränke für Kabine und Schiri einkaufen und auffüllen', aufwand:'zu jedem Heimspiel'}),
-  AMT('Spieler-Amt','Event-Team',{anzahl:3, ressort:'Events & Medien', veranst:'Feiern und Mannschaftsabende vorbereiten, durchführen und aufräumen', aufwand:'pro Veranstaltung'}),
-  AMT('Spieler-Amt','Foto & Social Media',{anzahl:2, ressort:'Events & Medien', spieltag:'Fotos und kurzer Spielbericht für die Kanäle des Vereins', aufwand:'zum Spieltag'}),
+  AMT('Spieler-Amt','Materialwart',{ressort:'Spielbetrieb', ziel:'Bälle, Trikots, Platz und Kabine sind spielbereit', woche:'Bälle prüfen: Bestand und Luftdruck\nRücklauf der Trikotwäsche kontrollieren', spieltag:'Sicherstellen, dass abgekreidet und aufgebaut ist (mit dem Platzwart)\nTrikotsatz, Spielbälle und Erste-Hilfe-Tasche bereit, Kabine in Ordnung', jahr:'Inventur von Bällen, Trikots und Material\nBedarf an neuem Material an den Sportwart melden', aufwand:'wöchentlich ca. 15 Min. · Spieltag ca. 15 Min.'}),
+  AMT('Spieler-Amt','Fahrdienst',{ressort:'Spielbetrieb', spieltag:'Fahrgemeinschaften zu jedem Auswärtsspiel organisieren', aufwand:'zu jedem Auswärtsspiel'}),
+  AMT('Spieler-Amt','Ballwart',{ressort:'Materialwart', woche:'Bälle zum Training mitbringen, Luftdruck prüfen', spieltag:'Spiel- und Aufwärmbälle mitbringen', aufwand:'wöchentlich + Spieltag'}),
+  AMT('Spieler-Amt','Wäschewart',{anzahl:2, ressort:'Materialwart', spieltag:'Trikotsatz nach dem Spiel waschen und zurückbringen (im Wechsel)', aufwand:'nach jedem Spiel, im Wechsel'}),
+  AMT('Spieler-Amt','Getränkewart',{ressort:'Finanzen & Sponsoring', spieltag:'Getränke für Kabine und Schiri einkaufen und auffüllen', aufwand:'zu jedem Heimspiel'}),
+  AMT('Spieler-Amt','Event-Team',{anzahl:3, ressort:'Veranstaltungen & Medien', veranst:'Feiern und Mannschaftsabende vorbereiten, durchführen und aufräumen', aufwand:'pro Veranstaltung'}),
+  AMT('Spieler-Amt','Foto & Social Media',{anzahl:2, ressort:'Veranstaltungen & Medien', spieltag:'Fotos und kurzer Spielbericht für die Kanäle des Vereins', aufwand:'zum Spieltag'}),
   AMT('Spieler-Amt','Statistik & Anwesenheit',{ressort:'Co-Trainer', woche:'Trainingsbeteiligung erfassen', spieltag:'Tore und Einsätze erfassen', aufwand:'wöchentlich + Spieltag'}),
 ];
+/* Umbenennungen der bisherigen Mannschaftsrats-Rollen auf die Organigramm-Struktur */
+const AEMTER_UMBENENNUNG = {'Spielorganisation':'Spielbetrieb', 'Kasse':'Finanzen & Sponsoring', 'Events & Medien':'Veranstaltungen & Medien', 'Material & Platz':'Materialwart'};
+function applyOrganigramm(list){
+  list = clone(list || []); let renamed = 0, updated = 0, added = 0;
+  list.forEach(a => { const n = AEMTER_UMBENENNUNG[a.name]; if(n){ a.name = n; renamed++; } if(AEMTER_UMBENENNUNG[a.ressort]) a.ressort = AEMTER_UMBENENNUNG[a.ressort]; });
+  AEMTER_VORLAGE.filter(t => t.gruppe === 'Mannschaftsrat' || ['Materialwart','Fahrdienst','Ballwart','Wäschewart','Getränkewart','Event-Team','Foto & Social Media'].includes(t.name)).forEach(t => {
+    const a = list.find(x => norm(x.name) === norm(t.name));
+    const texts = {gruppe:t.gruppe, verein:t.verein, ressort:t.ressort, ziel:t.ziel, woche:t.woche, spieltag:t.spieltag, veranst:t.veranst, jahr:t.jahr, aufwand:t.aufwand};
+    if(a){ Object.assign(a, texts); updated++; }
+    else if(t.gruppe === 'Mannschaftsrat' || t.name === 'Materialwart'){ list.push({...clone(t), id:uid()}); added++; }
+  });
+  return {list, renamed, updated, added};
+}
 const COLS = ['teams','players','contacts','events','att','posts'];
 const LS_KEY = 'sgso-teamplaner-v1';
 
@@ -664,7 +702,7 @@ function aHolders(a){
 }
 function aBody(a){
   const v = a.vertr && S.players[a.vertr];
-  return `${a.ressort ? `<div class="small muted">Koordiniert von: ${esc(a.ressort)}</div>` : ''}${a.ziel ? `<div class="small"><b>Ziel:</b> ${esc(a.ziel)}</div>` : ''}`
+  return `${a.verein ? `<div class="small"><b>Ansprechpartner im Verein (Organigramm):</b> ${esc(a.verein)}</div>` : ''}${a.ressort ? `<div class="small muted">Koordiniert von: ${esc(a.ressort)}</div>` : ''}${a.ziel ? `<div class="small"><b>Ziel:</b> ${esc(a.ziel)}</div>` : ''}`
     + RHYTHMEN.filter(([k]) => aTaskLines(a[k]).length).map(([k,l]) => `<div><span class="lbl">${l}</span><ul style="margin:2px 0 0;padding-left:20px">${aTaskLines(a[k]).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')
     + `${a.aufwand ? `<div class="small"><b>Aufwand:</b> ${esc(a.aufwand)}</div>` : ''}${v ? `<div class="small"><b>Vertretung:</b> ${esc(pName(v))}</div>` : ''}`;
 }
@@ -684,7 +722,7 @@ function sheetAemter(tid){
   const gruppen = AGRUPPEN.concat([...new Set(list.map(a => a.gruppe).filter(g => g && !AGRUPPEN.includes(g)))]);
   gruppen.forEach(g => { const xs = list.filter(a => (a.gruppe || 'Spieler-Amt') === g); if(xs.length) b += `<b style="margin-top:4px">${esc(g)}</b>` + xs.map(a => aCard(tid, a)).join(''); });
   if(canTrain(tid)){
-    b += `<div class="row" style="margin-top:4px"><button type="button" class="btn small primary" data-act="anew" data-id="${esc(tid)}">+ Rolle</button><button type="button" class="btn small" data-act="avorlage" data-id="${esc(tid)}">Vorlage Männermannschaft laden</button><button type="button" class="btn small" data-act="adienste" data-id="${esc(tid)}">Spieltagsdienste verteilen</button></div>
+    b += `<div class="row" style="margin-top:4px"><button type="button" class="btn small primary" data-act="anew" data-id="${esc(tid)}">+ Rolle</button><button type="button" class="btn small" data-act="avorlage" data-id="${esc(tid)}">Vorlage Männermannschaft laden</button><button type="button" class="btn small" data-act="aorga" data-id="${esc(tid)}">Mannschaftsrat nach Organigramm</button><button type="button" class="btn small" data-act="adienste" data-id="${esc(tid)}">Spieltagsdienste verteilen</button></div>
       <div class="small muted">„Spieltagsdienste verteilen“ teilt bei allen kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein: ${esc(SPIELTAG_DIENSTE.join(', '))}. Wer bisher am wenigsten dran war, kommt zuerst.</div>`;
   }
   return sheetWrap('Rollen & Aufgaben · ' + t.name, b);
@@ -696,7 +734,8 @@ function sheetAForm(tid, aid){
   const ps = teamPlayers(tid); (a.pids||[]).forEach(pid => { if(S.players[pid] && !ps.some(p => p.id === pid)) ps.push({id:pid, ...S.players[pid]}); });
   const b = `<form class="f" data-form="amt" data-id="${esc(tid)}" data-a="${esc(aid||'')}">
     <div class="f2"><div class="fld"><label for="aN">Rolle</label><input id="aN" name="name" value="${esc(a.name)}" required placeholder="z. B. Ballwart"></div><div class="fld"><label for="aG">Bereich</label><select id="aG" name="gruppe">${AGRUPPEN.map(g => `<option ${a.gruppe===g?'selected':''}>${g}</option>`).join('')}</select></div></div>
-    <div class="f2"><div class="fld"><label for="aAz">Anzahl Personen</label><input id="aAz" name="anzahl" type="number" min="1" max="20" value="${esc(a.anzahl||1)}"></div><div class="fld"><label for="aR">Koordiniert von</label><input id="aR" name="ressort" value="${esc(a.ressort||'')}" placeholder="z. B. Material & Platz"></div></div>
+    <div class="f2"><div class="fld"><label for="aAz">Anzahl Personen</label><input id="aAz" name="anzahl" type="number" min="1" max="20" value="${esc(a.anzahl||1)}"></div><div class="fld"><label for="aR">Koordiniert von</label><input id="aR" name="ressort" value="${esc(a.ressort||'')}" placeholder="z. B. Materialwart"></div></div>
+    <div class="fld"><label for="aVr">Ansprechpartner im Verein (laut Organigramm)</label><input id="aVr" name="verein" value="${esc(a.verein||'')}" placeholder="z. B. Sportwart · Spielplan"></div>
     <div class="fld"><span class="lbl">Wer übernimmt die Rolle?</span><div class="checks">${ps.map(p => `<label><input type="checkbox" name="pids" value="${esc(p.id)}" ${(a.pids||[]).includes(p.id)?'checked':''}>${esc(pName(p))}</label>`).join('') || '<span class="small muted">Noch keine Spieler in dieser Mannschaft.</span>'}</div></div>
     <div class="fld"><label for="aV">Vertretung</label><select id="aV" name="vertr"><option value="">–</option>${ps.map(p => `<option value="${esc(p.id)}" ${a.vertr===p.id?'selected':''}>${esc(pName(p))}</option>`).join('')}</select></div>
     <div class="fld"><label for="aZ">Ziel</label><input id="aZ" name="ziel" value="${esc(a.ziel||'')}"></div>
@@ -1206,6 +1245,9 @@ document.addEventListener('click', async ev => {
       case 'avorlage': { const have = new Set((S.teams[id].aemter||[]).map(a => norm(a.name))); const neu = AEMTER_VORLAGE.filter(a => !have.has(norm(a.name)));
         if(!neu.length){ toast('Alle Rollen der Vorlage sind schon angelegt.'); break; }
         askConfirm(`${neu.length} Rollen aus der Vorlage hinzufügen (Trainerteam, Mannschaftsrat, Spieler-Ämter)? Bestehende Rollen bleiben unverändert.`, 'Hinzufügen', async () => { const t = clone(S.teams[id]); t.aemter = (t.aemter||[]).concat(neu.map(a => ({...clone(a), id:uid()}))); await put('teams', id, t); openSheet('aemter', id); toast(neu.length + ' Rollen angelegt. Jetzt Personen zuordnen.'); }); break; }
+      case 'aorga': askConfirm('Mannschaftsrat nach dem Vereins-Organigramm einpflegen? 5 Sitze: Kapitän, Spielbetrieb, Finanzen & Sponsoring, Veranstaltungen & Medien, Mitglieder & Nachwuchs – jeweils mit Ansprechpartner im Verein und Aufgaben. Bisherige Rollen werden umbenannt bzw. aktualisiert, zugeordnete Personen bleiben erhalten.', 'Einpflegen', async () => {
+          const t = clone(S.teams[id]); const r = applyOrganigramm(t.aemter); t.aemter = r.list; await put('teams', id, t); openSheet('aemter', id);
+          toast(`Mannschaftsrat aktualisiert: ${r.added} neu, ${r.updated} aktualisiert${r.renamed ? ', ' + r.renamed + ' umbenannt' : ''}.`); }); break;
       case 'adienste': { const {plan, spieler} = planDienste(id);
         if(!spieler){ toast('Keine aktiven Spieler in dieser Mannschaft.'); break; }
         if(!plan.length){ toast('Keine kommenden Heimspiele ohne Spieltagsdienste gefunden.'); break; }
@@ -1307,7 +1349,7 @@ document.addEventListener('submit', async ev => {
       const t = clone(S.teams[id]); const list = t.aemter || []; const aid = f.dataset.a;
       const old = list.find(x => x.id === aid) || {};
       const pids = [...f.querySelectorAll('input[name=pids]:checked')].map(x => x.value);
-      const a = {...old, id: aid || uid(), name:d.name, gruppe:d.gruppe, anzahl: Math.max(1, +d.anzahl || 1), ressort:d.ressort||'', pids, vertr:d.vertr||'', ziel:d.ziel||'', woche:d.woche||'', spieltag:d.spieltag||'', veranst:d.veranst||'', jahr:d.jahr||'', aufwand:d.aufwand||''};
+      const a = {...old, id: aid || uid(), name:d.name, gruppe:d.gruppe, anzahl: Math.max(1, +d.anzahl || 1), ressort:d.ressort||'', verein:d.verein||'', pids, vertr:d.vertr||'', ziel:d.ziel||'', woche:d.woche||'', spieltag:d.spieltag||'', veranst:d.veranst||'', jahr:d.jahr||'', aufwand:d.aufwand||''};
       const i = list.findIndex(x => x.id === a.id); if(i >= 0) list[i] = a; else list.push(a);
       t.aemter = list; await put('teams', id, t); toast('Rolle gespeichert.'); openSheet('aemter', id);
     } else if(f.dataset.form === 'team'){
