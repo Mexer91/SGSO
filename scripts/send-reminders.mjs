@@ -47,9 +47,11 @@ console.log(`Fällige Erinnerungen: ${due.length}`);
 if (!due.length) process.exit(0);
 
 // 3) Empfänger ermitteln: Login-E-Mails der Spieler/Trainer im Kader der Termin-Mannschaften
-const [playersSnap, loginsSnap, tokensSnap, teamsSnap] = await Promise.all([
-  db.collection('players').get(), db.collection('logins').get(), db.collection('tokens').get(), db.collection('teams').get(),
+const [playersSnap, loginsSnap, tokensSnap, teamsSnap, rolesSnap] = await Promise.all([
+  db.collection('players').get(), db.collection('logins').get(), db.collection('tokens').get(), db.collection('teams').get(), db.collection('roles').get(),
 ]);
+// Trainer, Betreuer und Helfer je Mannschaft (Rollen sind immer an eine Mannschaft geknüpft)
+const staffTeams = Object.fromEntries(rolesSnap.docs.map(d => { const r = d.data(); return [d.id, [...(r.trainer || []), ...(r.betreuer || []), ...(r.helfer || [])]]; }));
 const players = Object.fromEntries(playersSnap.docs.map(d => [d.id, d.data()]));
 const teams = Object.fromEntries(teamsSnap.docs.map(d => [d.id, d.data()]));
 const loginToPlayers = Object.fromEntries(loginsSnap.docs.map(d => [d.id, d.data().playerIds || []]));
@@ -91,6 +93,19 @@ for (const e of due) {
           fcmOptions: { link: APP_URL + '#termine' },
         },
       });
+    }
+  }
+  // Trainer/Betreuer/Helfer der Mannschaft, die nicht schon über den Kader erinnert wurden
+  const done = new Set(messages.map(m => m.token));
+  const kaderInfo = () => { const c = kader.filter(id => !['Trainer', 'Co-Trainer', 'Betreuer'].includes(players[id]?.rolle)); const y = c.filter(id => att[id]?.s === 'y').length, n = c.filter(id => att[id]?.s === 'n').length; return `${y} Zusagen · ${n} Absagen · ${c.length - y - n} offen`; };
+  for (const [mail, ts] of Object.entries(staffTeams)) {
+    if (!ts.some(t => (e.teams || []).includes(t))) continue;
+    for (const token of (tokensByMail[mail] || [])) {
+      if (done.has(token)) continue;
+      const zeit = [relDay(e.datum) + (e.zeit ? ` ${e.zeit} Uhr` : ''), e.treff ? `Treff ${e.treff}` : '', e.ort].filter(Boolean).join(' · ');
+      messages.push({ token, notification: { title: title(e), body: `${zeit}\n${kaderInfo()}` }, data: { eventId: e.id, link: APP_URL + '#termine' },
+        webpush: { notification: { icon: APP_URL + 'icon-192.png', badge: APP_URL + 'icon-192.png', tag: 'rem-' + e.id, lang: 'de' }, fcmOptions: { link: APP_URL + '#termine' } } });
+      done.add(token);
     }
   }
   console.log(`${e.datum} ${e.zeit || ''} ${title(e)}: ${messages.length} Mitteilungen`);

@@ -184,7 +184,7 @@ details.help ol{margin:8px 0 0;padding-left:20px}
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getMessaging, getToken, deleteToken, isSupported as messagingSupported, onMessage } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
-import { REM_DEFAULTS, defaultRem, effectiveRem, berlinNowStr } from './rem.js';
+import { REM_DEFAULTS, defaultRem, effectiveRem, berlinNowStr, addMinutesStr } from './rem.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, setDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, writeBatch, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -376,7 +376,7 @@ const LS_KEY = 'sgso-teamplaner-v1';
 
 const S = {
   mode:'loading', note:'', canEdit:false, attWrite:false, readOnlyHit:false,
-  auth:'loading', authMode:'login', authMsg:'', verifySent:0, verifyErr:'', verifyBusy:false, email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null,
+  auth:'loading', authMode:'login', authMsg:'', verifySent:0, verifyErr:'', verifyBusy:false, email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null, trainerTeams:[], betreuerTeams:[], helferTeams:[], manageTeams:[],
   club:{...DEFAULT_CLUB}, teams:{}, players:{}, contacts:{}, events:{}, att:{}, posts:{},
   meId:null, view:'termine', sub:null,
   f:{scope:'alle', team:'', typ:'', zeit:'kommend'}, pf:{q:'', team:'', inaktiv:false},
@@ -397,6 +397,19 @@ function saveLocal(){ if(S.mode !== 'local') return; const o = {club:S.club}; CO
 
 /* ---------- helpers ---------- */
 function teamList(){ return Object.entries(S.teams).map(([id,t]) => ({id, ...t})).sort((a,b) => (a.order||99)-(b.order||99) || String(a.name).localeCompare(b.name)); }
+/* Rechte: Admin global, alle anderen Rollen je Mannschaft */
+const TEAM_ROLES = [['trainer','Trainer'],['betreuer','Betreuer'],['helfer','Helfer']];
+function canManage(teams){ return S.isAdmin || (teams||[]).some(t => S.manageTeams.includes(t)); }   // Trainer oder Betreuer einer der Mannschaften
+function canManageAll(teams){ return S.isAdmin || ((teams||[]).length > 0 && (teams||[]).every(t => S.manageTeams.includes(t))); }
+function canTrain(t){ return S.isAdmin || S.trainerTeams.includes(t); }                              // Trainer der Mannschaft
+function myTeamRole(t){ return S.trainerTeams.includes(t) ? 'Trainer' : S.betreuerTeams.includes(t) ? 'Betreuer' : S.helferTeams.includes(t) ? 'Helfer' : ''; }
+function roleLabel(){
+  if(S.isAdmin) return 'Admin';
+  const parts = teamList().map(t => { const r = myTeamRole(t.id); return r ? r + ' ' + (t.kurz || t.name) : ''; }).filter(Boolean);
+  if(parts.length) return parts.join(', ');
+  return 'Spieler/Eltern';
+}
+function lockedTeams(teams){ return (teams||[]).filter(t => !canManage([t])); }
 function tchip(id){ const t = S.teams[id]; if(!t) return ''; return `<span class="tchip" style="--tc:${esc(t.farbe||'#888')}">${esc(t.kurz||t.name)}</span>`; }
 function pName(p){ return p ? (p.vorname+' '+p.name).trim() : 'Unbekannt'; }
 function me(){ return S.meId ? S.players[S.meId] : null; }
@@ -419,7 +432,7 @@ function remInfo(e){
   if(e.remOff) return 'keine Erinnerung';
   if(e.status === 'abgesagt') return 'keine (abgesagt)';
   const r = effectiveRem(e, S.club); if(!r) return 'keine';
-  return fmtRem(r) + (e.remManual ? ' · individuell' : ' · automatisch') + (e.remSent && e.remSent === r ? ' · versendet' : (r < berlinNowStr() ? (e.datum >= todayStr() ? ' · wird gleich versendet' : '') : ''));
+  return fmtRem(r) + (e.remManual ? ' · individuell' : ' · automatisch') + (e.remSent && e.remSent === r ? ' · versendet' : (r < berlinNowStr() ? (r > addMinutesStr(berlinNowStr(), -360) ? ' · wird gleich versendet' : ' · nicht versendet') : ''));
 }
 function longDate(ds){ const d = parseD(ds); return WDL[d.getDay()]+', '+d.getDate()+'. '+MON[d.getMonth()]+' '+d.getFullYear(); }
 function firstTeamColor(ids){ const t = S.teams[(ids||[])[0]]; return t ? t.farbe : '#888'; }
@@ -495,7 +508,7 @@ function render(){
   $('#crest').textContent = String(S.club.name || 'SG').replace(/[^A-Za-zÄÖÜ]/g,'').slice(0,4).toUpperCase() || 'SG';
   const authed = S.auth === 'in';
   $('#tabs').hidden = !authed; $('#meBtn').hidden = !authed;
-  $('#modeLine').textContent = authed ? (S.isAdmin ? 'Admin' : S.isStaff ? 'Trainer' : 'Spieler') + ' · ' + S.email : 'Bitte anmelden';
+  $('#modeLine').textContent = authed ? roleLabel() + ' · ' + S.email : 'Bitte anmelden';
   if(!authed){
     main.innerHTML = `<div class="wrap" style="max-width:480px;padding-top:24px">${viewAuth()}</div>`;
     if(fid){ const el = document.getElementById(fid); if(el){ el.focus({preventScroll:true}); if(sel) try { el.setSelectionRange(sel[0], sel[1]); } catch(e){} } }
@@ -602,7 +615,7 @@ function viewSpieler(){
         <div class="ava" style="--tc:${esc(firstTeamColor(p.teams))}">${esc(ini.toUpperCase())}</div>
         <div style="min-width:0"><div class="pname">${esc(p.name)}, ${esc(p.vorname)}${p.nummer ? ` <span class="muted">#${esc(p.nummer)}</span>` : ''}${p.status==='inaktiv' ? ' <span class="pill p-o">inaktiv</span>' : ''}</div>
           <div class="row" style="gap:4px;margin-top:2px">${(p.teams||[]).map(tchip).join('')}${p.rolle && p.rolle !== 'Spieler' ? `<span class="pill p-training">${esc(p.rolle)}</span>` : ''}</div>
-          ${S.canEdit && (c.tel || c.mail) ? `<div class="small muted" style="overflow-wrap:anywhere">${esc([c.tel, c.mail].filter(Boolean).join(' · '))}</div>` : ''}
+          ${S.isStaff && (c.tel || c.mail) ? `<div class="small muted" style="overflow-wrap:anywhere">${esc([c.tel, c.mail].filter(Boolean).join(' · '))}</div>` : ''}
           ${fits.length ? `<div class="warn">${esc(fits.map(f => f.txt).join(', '))}</div>` : ''}</div>
         <div class="ev-side">${p.geb ? `<span class="muted">${parseD(p.geb).getFullYear()}</span>` : ''}${nb && nb.days <= 7 ? `<span class="pill p-m">${nb.days === 0 ? 'Geb. heute' : 'Geb. in '+nb.days+' T.'}</span>` : ''}</div></button>`;
     }).join('') + `</div>`;
@@ -616,7 +629,7 @@ function viewTeams(){
   const teams = teamList(); const s = seasonStart();
   let h = `<div class="row between"><h2 style="font-size:24px">Mannschaften</h2><span class="muted small">Saison ${s}/${String(s+1).slice(2)}</span></div>`;
   if(!teams.length){
-    return h + `<div class="card empty"><b>Noch keine Mannschaften</b>${S.canEdit ? `<div style="margin-top:12px"><button type="button" class="btn primary" data-act="seedteams">Männer, Alte Herren, A-, B-, C-Jugend anlegen</button></div>` : ''}</div>`;
+    return h + `<div class="card empty"><b>Noch keine Mannschaften</b>${S.isAdmin ? `<div style="margin-top:12px"><button type="button" class="btn primary" data-act="seedteams">Männer, Alte Herren, A-, B-, C-Jugend anlegen</button></div>` : ''}</div>`;
   }
   const t0 = todayStr();
   h += `<div class="list">` + teams.map(t => {
@@ -634,10 +647,10 @@ function viewTeams(){
         <button type="button" class="btn small" data-act="teamplayers" data-id="${esc(t.id)}">Kader</button>
         <button type="button" class="btn small" data-act="aemter" data-id="${esc(t.id)}">Rollen & Aufgaben${(t.aemter||[]).length ? ' ('+t.aemter.length+')' : ''}</button>
         ${t.fbUrl ? `<a class="btn small" href="${esc(t.fbUrl)}" target="_blank" rel="noopener">fussball.de</a>` : ''}
-        ${S.canEdit ? `<button type="button" class="btn small" data-act="teamedit" data-id="${esc(t.id)}">Bearbeiten</button><button type="button" class="btn small" data-act="serie" data-id="${esc(t.id)}">Trainings anlegen</button><button type="button" class="btn small" data-act="importteam" data-id="${esc(t.id)}">Spielplan importieren</button>` : ''}
+        ${canTrain(t.id) ? `<button type="button" class="btn small" data-act="teamedit" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}${canManage([t.id]) ? `<button type="button" class="btn small" data-act="serie" data-id="${esc(t.id)}">Trainings anlegen</button><button type="button" class="btn small" data-act="importteam" data-id="${esc(t.id)}">Spielplan importieren</button>` : ''}
       </div></div>`;
   }).join('') + `</div>`;
-  if(S.canEdit) h += `<button type="button" class="btn" data-act="teamedit" data-id="">+ Weitere Mannschaft</button>`;
+  if(S.isAdmin) h += `<button type="button" class="btn" data-act="teamedit" data-id="">+ Weitere Mannschaft</button>`;
   return h;
 }
 
@@ -656,7 +669,7 @@ function aBody(a){
     + `${a.aufwand ? `<div class="small"><b>Aufwand:</b> ${esc(a.aufwand)}</div>` : ''}${v ? `<div class="small"><b>Vertretung:</b> ${esc(pName(v))}</div>` : ''}`;
 }
 function aCard(tid, a){
-  return `<details class="help"><summary>${esc(a.name)} <span class="small" style="font-weight:400">– ${aHolders(a) || '<span class="muted">niemand</span>'}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${aBody(a)}${S.canEdit ? `<div class="row"><button type="button" class="btn small" data-act="aedit" data-id="${esc(tid)}" data-a="${esc(a.id)}">Bearbeiten</button></div>` : ''}</div></details>`;
+  return `<details class="help"><summary>${esc(a.name)} <span class="small" style="font-weight:400">– ${aHolders(a) || '<span class="muted">niemand</span>'}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${aBody(a)}${canTrain(tid) ? `<div class="row"><button type="button" class="btn small" data-act="aedit" data-id="${esc(tid)}" data-a="${esc(a.id)}">Bearbeiten</button></div>` : ''}</div></details>`;
 }
 function myAemter(pid){
   const out = [];
@@ -670,7 +683,7 @@ function sheetAemter(tid){
   let b = list.length ? `<div class="small muted">${plaetze - offen} von ${plaetze} Plätzen besetzt. Tippe auf eine Rolle für die Aufgaben.</div>` : `<div class="small muted">Noch keine Rollen angelegt.${S.canEdit ? ' Mit der Vorlage startest du mit Trainerteam, Mannschaftsrat und Spieler-Ämtern.' : ''}</div>`;
   const gruppen = AGRUPPEN.concat([...new Set(list.map(a => a.gruppe).filter(g => g && !AGRUPPEN.includes(g)))]);
   gruppen.forEach(g => { const xs = list.filter(a => (a.gruppe || 'Spieler-Amt') === g); if(xs.length) b += `<b style="margin-top:4px">${esc(g)}</b>` + xs.map(a => aCard(tid, a)).join(''); });
-  if(S.canEdit){
+  if(canTrain(tid)){
     b += `<div class="row" style="margin-top:4px"><button type="button" class="btn small primary" data-act="anew" data-id="${esc(tid)}">+ Rolle</button><button type="button" class="btn small" data-act="avorlage" data-id="${esc(tid)}">Vorlage Männermannschaft laden</button><button type="button" class="btn small" data-act="adienste" data-id="${esc(tid)}">Spieltagsdienste verteilen</button></div>
       <div class="small muted">„Spieltagsdienste verteilen“ teilt bei allen kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein: ${esc(SPIELTAG_DIENSTE.join(', '))}. Wer bisher am wenigsten dran war, kommt zuerst.</div>`;
   }
@@ -739,7 +752,7 @@ function viewMehr(){
     ['geburtstage','Geburtstage','Die nächsten 60 Tage', true],
     ['pimport','Spielerliste importieren','CSV aus Excel einfügen', S.canEdit],
     ['export','Export & Kalender','Termine in den Handykalender, Listen als CSV', true],
-    ['zugaenge','Zugänge verwalten','Trainer und Admins freischalten', S.isAdmin],
+    ['zugaenge','Zugänge & Rollen','Admins sowie Trainer, Betreuer, Helfer je Mannschaft', S.isAdmin],
     ['einstellungen','Einstellungen','Verein, Heim-Erkennung, Treffzeiten', true],
   ].filter(t => t[3]);
   return `<h2 style="font-size:24px">Mehr</h2><div class="grid2">${tiles.map(t => `<button type="button" class="tile" data-act="sub" data-sub="${t[0]}"><b>${t[1]}</b><span class="muted small">${t[2]}</span></button>`).join('')}</div>
@@ -756,7 +769,7 @@ function viewImport(){
     <li>Die Spielliste markieren (auf dem Handy: lange drücken, Markierung ziehen) und kopieren.</li>
     <li>Hier einfügen und auf <b>Spiele erkennen</b> tippen. Alternativ eine .ics-Kalenderdatei laden.</li>
     <li>Vorschau prüfen. Bereits importierte Spiele werden erkannt, Verlegungen als Änderung angezeigt.</li></ol></details>`;
-  h += `<div class="fld"><label for="impTeam">Mannschaft</label><select id="impTeam"><option value="">Bitte wählen</option>${teams.map(t => `<option value="${esc(t.id)}" ${I.team===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`;
+  h += `<div class="fld"><label for="impTeam">Mannschaft</label><select id="impTeam"><option value="">Bitte wählen</option>${teams.filter(t => canManage([t.id])).map(t => `<option value="${esc(t.id)}" ${I.team===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`;
   h += `<div class="fld"><label for="impText">Kopierter Spielplan</label><textarea id="impText" rows="7" placeholder="z. B.&#10;So, 15.11.2026 | 14:00 | Kreisoberliga&#10;FSV Oberwiera&#10;SV Musterdorf">${esc(I.text)}</textarea></div>`;
   h += `<div class="row"><button type="button" class="btn primary" data-act="impparse" ${I.busy?'disabled':''}>Spiele erkennen</button>${SAMPLE ? `<button type="button" class="btn" data-act="impai" ${I.busy?'disabled':''}>${I.busy ? 'Claude liest…' : 'Mit Claude erkennen'}</button>` : ''}<label class="btn" for="impFile">.ics-Datei laden</label><input id="impFile" type="file" accept=".ics,.ical,.txt,.csv,text/calendar,text/plain" hidden></div>`;
   if(I.rows.length){
@@ -839,13 +852,13 @@ ${I.text.slice(0, 30000)}
 function viewPinnwand(){
   const m = me();
   const posts = Object.entries(S.posts).map(([id,p]) => ({id,...p})).sort((a,b) => b.at-a.at)
-    .filter(p => S.canEdit || !m || !p.teams || !p.teams.length || (m.teams||[]).some(t => p.teams.includes(t)));
+    .filter(p => S.isAdmin || !m || !p.teams || !p.teams.length || (m.teams||[]).some(t => p.teams.includes(t)));
   let h = back + `<h2 style="font-size:24px">Pinnwand</h2>`;
   if(S.canEdit) h += `<form class="card pad f" data-form="post"><div class="fld"><label for="postText">Neue Info</label><textarea id="postText" name="text" required placeholder="z. B. Am Samstag Abfahrt 12:15 am Sportplatz, bitte Fahrer melden."></textarea></div>
-    <div class="fld"><span class="lbl">Für (leer = alle)</span><div class="checks">${teamList().map(t => `<label><input type="checkbox" name="teams" value="${esc(t.id)}">${esc(t.name)}</label>`).join('')}</div></div>
+    <div class="fld"><span class="lbl">${S.isAdmin ? 'Für (leer = alle)' : 'Für'}</span><div class="checks">${teamList().filter(t => canManage([t.id])).map(t => `<label><input type="checkbox" name="teams" value="${esc(t.id)}">${esc(t.name)}</label>`).join('')}</div></div>
     <div class="fld"><label for="postAutor">Von</label><input id="postAutor" name="autor" value="${esc(me() ? pName(me()) : '')}" placeholder="Name"></div><button class="btn primary" type="submit">Veröffentlichen</button></form>`;
   if(!posts.length) h += `<div class="card empty"><b>Noch keine Einträge</b></div>`;
-  h += posts.map(p => `<div class="card pad" style="display:flex;flex-direction:column;gap:6px"><div class="row between"><span class="small muted">${esc(new Date(p.at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}${p.autor ? ' · '+esc(p.autor) : ''}</span><span>${(p.teams||[]).map(tchip).join(' ')||'<span class="small muted">alle</span>'}</span></div><div style="white-space:pre-wrap">${esc(p.text)}</div>${S.canEdit ? `<div><button type="button" class="btn small danger" data-act="postdel" data-id="${esc(p.id)}">Löschen</button></div>` : ''}</div>`).join('');
+  h += posts.map(p => `<div class="card pad" style="display:flex;flex-direction:column;gap:6px"><div class="row between"><span class="small muted">${esc(new Date(p.at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}${p.autor ? ' · '+esc(p.autor) : ''}</span><span>${(p.teams||[]).map(tchip).join(' ')||'<span class="small muted">alle</span>'}</span></div><div style="white-space:pre-wrap">${esc(p.text)}</div>${canManageAll(p.teams) ? `<div><button type="button" class="btn small danger" data-act="postdel" data-id="${esc(p.id)}">Löschen</button></div>` : ''}</div>`).join('');
   return h;
 }
 function viewGeburtstage(){
@@ -912,21 +925,49 @@ function viewExport(){
     ${S.canEdit ? `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Spielerliste</b><span class="small muted">Mit Kontaktdaten, als CSV für Excel (Semikolon getrennt).</span><div class="row"><button type="button" class="btn" data-act="dl" data-what="players">CSV herunterladen</button><button type="button" class="btn" data-act="copy" data-what="players">Kopieren</button></div></div>` : ''}
     <div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Terminliste</b><span class="small muted">Die Termine der aktuellen Auswahl im Reiter „Termine“ (${filteredEvents().length} Termine), inkl. Zu-/Absagen.</span><div class="row"><button type="button" class="btn" data-act="dl" data-what="events">CSV herunterladen</button><button type="button" class="btn" data-act="icsfilter">Als Kalenderdatei</button></div></div>`;
 }
+/* Zugänge: Admin global, Trainer/Betreuer/Helfer je Mannschaft, Spieler/Eltern über Login-E-Mails */
+function normRole(r){ r = r || {}; return {admin: r.admin === true || r.role === 'admin', trainer:[...(r.trainer||[])], betreuer:[...(r.betreuer||[])], helfer:[...(r.helfer||[])]}; }
+async function saveRole(mail, change){
+  const cur = normRole(S.roles && S.roles[mail]);
+  change(cur);
+  const empty = !cur.admin && !cur.trainer.length && !cur.betreuer.length && !cur.helfer.length;
+  if(empty) await deleteDoc(doc(fs, 'roles', mail));
+  else await setDoc(doc(fs, 'roles', mail), {...cur, at: Date.now(), by: S.email});
+  await loadRoles();
+}
 function viewZugaenge(){
   if(!S.isAdmin) return back + `<div class="card empty"><b>Nur für Admins</b></div>`;
   if(S.roles === null){ return back + `<div class="empty"><b>Lädt…</b></div>`; }
-  const list = Object.entries(S.roles).sort((a,b) => a[0].localeCompare(b[0]));
-  return back + `<h2 style="font-size:24px">Zugänge verwalten</h2>
-    <div class="card pad small muted"><b style="color:var(--ink)">Trainer</b> sehen alle Mannschaften, Kontaktdaten und dürfen alles bearbeiten. <b style="color:var(--ink)">Admins</b> können zusätzlich Zugänge vergeben. Spieler und Eltern schaltest du beim Spielerprofil über „Login-E-Mails“ frei.</div>
-    <form class="card pad f" data-form="role"><div class="f2"><div class="fld"><label for="rMail">E-Mail</label><input id="rMail" name="mail" type="email" required placeholder="trainer@mail.de"></div><div class="fld"><label for="rRole">Rolle</label><select id="rRole" name="role"><option value="trainer">Trainer</option><option value="admin">Admin</option></select></div></div><button class="btn primary" type="submit">Freischalten</button></form>
-    <div class="card pad"><table><tbody>${list.map(([m,r]) => `<tr><td style="overflow-wrap:anywhere">${esc(m)}${m === S.email ? ' <span class="small muted">(du)</span>' : ''}</td><td><span class="pill ${r.role==='admin'?'p-spiel':'p-training'}">${esc(r.role==='admin'?'Admin':'Trainer')}</span></td><td class="num">${m === S.email ? '' : `<button type="button" class="btn small danger" data-act="roledel" data-id="${esc(m)}">Entziehen</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+  const roles = Object.entries(S.roles).map(([m,r]) => [m, normRole(r)]);
+  const admins = roles.filter(([,r]) => r.admin).map(([m]) => m).sort();
+  const legacy = roles.filter(([,r]) => !r.admin && !r.trainer.length && !r.betreuer.length && !r.helfer.length).map(([m]) => m);
+  let h = back + `<h2 style="font-size:24px">Zugänge & Rollen</h2>
+    <div class="card pad small muted"><b style="color:var(--ink)">Admin</b> gilt für den ganzen Verein. Alle anderen Rollen gelten immer für eine Mannschaft:
+      <b style="color:var(--ink)">Trainer</b> pflegen Kader, Termine, Zusagen, Dienste und Rollen ihrer Mannschaft. <b style="color:var(--ink)">Betreuer</b> pflegen Termine, Zusagen und Dienste und sehen die Kontakte. <b style="color:var(--ink)">Helfer</b> sehen die Termine und Dienste der Mannschaft.
+      <b style="color:var(--ink)">Spieler und Eltern</b> bekommen Zugang über „Login-E-Mails“ im Spielerprofil.</div>`;
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Admins (ganzer Verein)</b>
+    ${admins.map(m => `<div class="row between"><span style="overflow-wrap:anywhere">${esc(m)}${m === S.email ? ' <span class="small muted">(du)</span>' : ''}</span>${m === S.email ? '' : `<button type="button" class="btn small danger" data-act="roleadmindel" data-id="${esc(m)}">Entfernen</button>`}</div>`).join('')}
+    <form class="row f" data-form="roleadmin" style="flex-direction:row;flex-wrap:nowrap"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail für neuen Admin" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn small primary" type="submit">Admin hinzufügen</button></form></div>`;
+  teamList().forEach(t => {
+    const members = roles.map(([m,r]) => { const k = TEAM_ROLES.find(([k]) => r[k].includes(t.id)); return k ? {m, k:k[0], l:k[1]} : null; }).filter(Boolean)
+      .sort((a,b) => TEAM_ROLES.findIndex(x => x[0] === a.k) - TEAM_ROLES.findIndex(x => x[0] === b.k) || a.m.localeCompare(b.m));
+    const kaderLogins = Object.entries(S.players).filter(([,p]) => (p.teams||[]).includes(t.id)).map(([id,p]) => ({p, mails:(S.contacts[id] && S.contacts[id].loginEmails) || []}));
+    const mitLogin = kaderLogins.filter(x => x.mails.length);
+    const ohne = kaderLogins.filter(x => !x.mails.length && x.p.status !== 'inaktiv');
+    h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;border-left:4px solid ${esc(t.farbe||'#888')}"><b>${esc(t.name)}</b>
+      ${members.length ? members.map(x => `<div class="row between"><span style="overflow-wrap:anywhere"><span class="pill ${x.k==='trainer'?'p-spiel':x.k==='betreuer'?'p-event':'p-training'}">${esc(x.l)}</span> ${esc(x.m)}</span><button type="button" class="btn small danger" data-act="roleteamdel" data-id="${esc(x.m)}" data-team="${esc(t.id)}" aria-label="${esc(x.m)} entfernen">×</button></div>`).join('') : '<span class="small muted">Noch keine Trainer, Betreuer oder Helfer.</span>'}
+      <form class="f" data-form="roleteam" data-team="${esc(t.id)}" style="flex-direction:row;flex-wrap:wrap;gap:6px"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail" style="flex:1 1 180px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><select name="role" aria-label="Rolle" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)">${TEAM_ROLES.map(([k,l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn small primary" type="submit">Zuordnen</button></form>
+      <span class="small muted">Spieler/Eltern mit App-Zugang: ${mitLogin.length} von ${kaderLogins.length}${ohne.length ? ` · ohne Login-E-Mail: ${esc(ohne.slice(0,6).map(x => pName(x.p)).join(', '))}${ohne.length > 6 ? ' …' : ''}` : ''}</span></div>`;
+  });
+  if(legacy.length) h += `<div class="card pad small"><b>Ohne Mannschaft</b> (alte Trainer-Zugänge, bitte einer Mannschaft zuordnen oder entfernen): ${esc(legacy.join(', '))}</div>`;
+  return h;
 }
 function viewSettings(){
   const c = S.club; const m = me();
   let h = back + `<h2 style="font-size:24px">Einstellungen</h2>`;
   h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>${S.isStaff ? 'Das bin ich' : 'Ausgewählter Spieler'}</b><span class="small muted">Bestimmt, welche Termine unter „Meine“ erscheinen.</span><div class="row"><span>${m ? esc(pName(m)) : 'Nicht gewählt'}</span><button type="button" class="btn small" data-act="whoami">Ändern</button></div></div>`;
   h += pushCard(false);
-  if(S.canEdit){
+  if(S.isAdmin){
     h += `<form class="card pad f" data-form="club"><b>Verein</b>
       <div class="fld"><label for="cName">Vereinsname (kurz)</label><input id="cName" name="name" value="${esc(c.name)}" required></div>
       <div class="fld"><label for="cKeys">Stichworte für eigene Teams (Heim/Auswärts-Erkennung beim Import)</label><input id="cKeys" name="heimKeys" value="${esc(c.heimKeys)}"><span class="small muted">Komma-getrennt. Steht eines davon im Heimteam, gilt das Spiel als Heimspiel.</span></div>
@@ -981,21 +1022,21 @@ function sheetEvent(id){
   }
   b += `<div class="card pad"><div class="row between" style="margin-bottom:4px"><b>Rückmeldungen</b><span class="small"><span style="color:var(--ok)">✓ ${c.y}</span> · <span style="color:var(--no)">✗ ${c.n}</span> · <span style="color:var(--maybe)">? ${c.m}</span> · offen ${c.o}</span></div>`;
   if(!ps.length) b += `<div class="small muted">Diesen Mannschaften sind noch keine Spieler zugeordnet.</div>`;
-  b += ps.map(p => { const v = a[p.id] || {}; return `<div class="att"><div><span${p.id===S.meId?' style="font-weight:700"':''}>${esc(pName(p))}</span>${STAFF.includes(p.rolle) ? ` <span class="small muted">${esc(p.rolle)}</span>` : ''}${v.r ? `<div class="small muted">${esc(v.r)}</div>` : ''}</div>${S.canEdit ? rsvpButtons(id, p.id, v.s, false) : `<span class="pill p-${v.s==='y'?'y':v.s==='n'?'n':v.s==='m'?'m':'o'}">${v.s==='y'?'Zu':v.s==='n'?'Ab':v.s==='m'?'?':'offen'}</span>`}</div>`; }).join('');
+  b += ps.map(p => { const v = a[p.id] || {}; return `<div class="att"><div><span${p.id===S.meId?' style="font-weight:700"':''}>${esc(pName(p))}</span>${STAFF.includes(p.rolle) ? ` <span class="small muted">${esc(p.rolle)}</span>` : ''}${v.r ? `<div class="small muted">${esc(v.r)}</div>` : ''}</div>${canManage(evTeams(e)) ? rsvpButtons(id, p.id, v.s, false) : `<span class="pill p-${v.s==='y'?'y':v.s==='n'?'n':v.s==='m'?'m':'o'}">${v.s==='y'?'Zu':v.s==='n'?'Ab':v.s==='m'?'?':'offen'}</span>`}</div>`; }).join('');
   b += `</div>`;
   const dienste = e.dienste || [];
-  if(dienste.length || S.canEdit){
+  if(dienste.length || canManage(evTeams(e))){
     b += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Dienste</b>${dienste.length ? dienste.map((d,i) => `<div class="row between"><span>${esc(d.name)}: <b>${esc(pName(S.players[d.pid]))}</b></span>${S.canEdit ? `<button type="button" class="btn small" data-act="dienstdel" data-id="${esc(id)}" data-i="${i}">Entfernen</button>` : ''}</div>`).join('') : '<span class="small muted">Noch keine Dienste eingeteilt.</span>'}
-    ${S.canEdit ? `<div class="f2"><select id="dName" aria-label="Dienst">${DIENSTE.map(d => `<option>${esc(d)}</option>`).join('')}</select><select id="dPid" aria-label="Person">${ps.map(p => `<option value="${esc(p.id)}">${esc(pName(p))}</option>`).join('')}</select></div><button type="button" class="btn small" data-act="dienstadd" data-id="${esc(id)}" ${ps.length?'':'disabled'}>Dienst einteilen</button>` : ''}</div>`;
+    ${canManage(evTeams(e)) ? `<div class="f2"><select id="dName" aria-label="Dienst">${DIENSTE.map(d => `<option>${esc(d)}</option>`).join('')}</select><select id="dPid" aria-label="Person">${ps.map(p => `<option value="${esc(p.id)}">${esc(pName(p))}</option>`).join('')}</select></div><button type="button" class="btn small" data-act="dienstadd" data-id="${esc(id)}" ${ps.length?'':'disabled'}>Dienst einteilen</button>` : ''}</div>`;
   }
   b += `<div class="row"><button type="button" class="btn" data-act="ics1" data-id="${esc(id)}">In meinen Kalender (.ics)</button></div>`;
-  if(S.canEdit){
+  if(canManage(evTeams(e))){
     b += `<div class="row"><button type="button" class="btn primary" data-act="evedit" data-id="${esc(id)}">Bearbeiten</button><button type="button" class="btn" data-act="evcancel" data-id="${esc(id)}">${e.status==='abgesagt'?'Wieder ansetzen':'Absagen'}</button><button type="button" class="btn" data-act="evcopy" data-id="${esc(id)}">Kopieren</button><button type="button" class="btn danger" data-act="evdel" data-id="${esc(id)}">Löschen</button>${e.serieId ? `<button type="button" class="btn danger" data-act="seriedel" data-id="${esc(id)}">Serie ab hier löschen</button>` : ''}</div>`;
   }
   return sheetWrap(evTitle(e), b);
 }
 function teamChecks(name, sel, hintGeb){
-  return `<div class="checks">${teamList().map(t => { const f = hintGeb ? teamFit(t, hintGeb) : null; return `<label><input type="checkbox" name="${name}" value="${esc(t.id)}" ${sel.includes(t.id)?'checked':''}>${esc(t.name)}${f && f.lvl !== 'ok' ? ` <span class="warn">(${esc(f.txt)})</span>` : ''}</label>`; }).join('')}</div>`;
+  return `<div class="checks">${teamList().filter(t => canManage([t.id]) || sel.includes(t.id)).map(t => { const f = hintGeb ? teamFit(t, hintGeb) : null; const lock = !canManage([t.id]); return `<label${lock ? ' title="Nur Trainer/Betreuer dieser Mannschaft können das ändern"' : ''}><input type="checkbox" name="${name}" value="${esc(t.id)}" ${sel.includes(t.id)?'checked':''} ${lock ? 'disabled' : ''}>${esc(t.name)}${f && f.lvl !== 'ok' ? ` <span class="warn">(${esc(f.txt)})</span>` : ''}</label>`; }).join('')}</div>`;
 }
 function sheetEvForm(id, extra){
   const e = id ? clone(S.events[id]) : {typ:(extra&&extra.typ)||'training', teams: (extra&&extra.teams) || (S.f.team ? [S.f.team] : (me() ? (me().teams||[]).slice(0,1) : [])), datum: todayStr(), zeit:'', ende:'', treff:'', ort:'', gegner:'', heim:true, wettbewerb:'', titel:'', notiz:'', ergebnis:'', status:'geplant', quelle:'manuell'};
@@ -1027,7 +1068,7 @@ function sheetPlayer(id){
   const evs = Object.entries(S.events).map(([eid,e]) => ({id:eid,...e})).filter(e => relevantFor(e, p) && e.datum < t0 && e.datum >= from && e.status !== 'abgesagt');
   const y = evs.filter(e => attOf(e.id)[id]?.s === 'y').length;
   const fits = (p.teams||[]).map(t => ({t, f:teamFit(S.teams[t], p.geb)})).filter(x => x.f);
-  const showC = S.canEdit;
+  const showC = canManage(p.teams) || (S.isAdmin);
   let b = `<div class="row" style="gap:5px">${(p.teams||[]).map(tchip).join('')}<span class="pill p-training">${esc(p.rolle||'Spieler')}</span>${p.status==='inaktiv'?'<span class="pill p-o">inaktiv</span>':''}</div>`;
   b += `<dl class="kv">${p.geb ? `<dt>Geburtstag</dt><dd>${esc(p.geb.split('-').reverse().join('.'))} (${age} Jahre)</dd>` : ''}${p.nummer ? `<dt>Rückennr.</dt><dd>${esc(p.nummer)}</dd>` : ''}
     ${showC && c.tel ? `<dt>Telefon</dt><dd><a href="tel:${esc(c.tel.replace(/[^\d+]/g,''))}">${esc(c.tel)}</a></dd>` : ''}${showC && c.mail ? `<dt>E-Mail</dt><dd><a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></dd>` : ''}
@@ -1037,8 +1078,8 @@ function sheetPlayer(id){
     <dt>Beteiligung</dt><dd>${evs.length ? `${y} von ${evs.length} Terminen zugesagt (90 Tage)` : 'noch keine Termine'}</dd></dl>`;
   const rollen = myAemter(id); if(rollen.length) b += `<div class="small"><span class="lbl">Rollen</span> ${rollen.map(x => esc(x.a.name + (x.vertr ? ' (Vertretung)' : '')) + ' ' + tchip(x.tid)).join(' · ')}</div>`;
   if(fits.length) b += `<div class="small">${fits.map(x => `<div>${esc(S.teams[x.t]?.name||'')}: <span class="${x.f.lvl==='warn'?'warn':'muted'}">${esc(x.f.txt)}</span></div>`).join('')}</div>`;
-  b += `<div class="row">${S.isStaff || S.myPlayers.includes(id) ? `<button type="button" class="btn ${S.meId===id?'':'primary'}" data-act="setme" data-id="${esc(id)}">${S.meId===id ? 'Ausgewählt' : (S.isStaff ? 'Das bin ich' : 'Auswählen')}</button>` : ''}${S.canEdit ? `<button type="button" class="btn" data-act="pinvite" data-id="${esc(id)}">Einladung kopieren</button><button type="button" class="btn" data-act="pedit" data-id="${esc(id)}">Bearbeiten</button><button type="button" class="btn danger" data-act="pdel" data-id="${esc(id)}">Löschen</button>` : ''}</div>`;
-  if(S.canEdit) b += `<div class="small muted">„Einladung kopieren“ erzeugt einen Text mit Link und Login-E-Mail zum Weiterleiten per WhatsApp oder Mail.</div>`;
+  b += `<div class="row">${S.isStaff || S.myPlayers.includes(id) ? `<button type="button" class="btn ${S.meId===id?'':'primary'}" data-act="setme" data-id="${esc(id)}">${S.meId===id ? 'Ausgewählt' : (S.isStaff ? 'Das bin ich' : 'Auswählen')}</button>` : ''}${canManage(p.teams) ? `<button type="button" class="btn" data-act="pinvite" data-id="${esc(id)}">Einladung kopieren</button><button type="button" class="btn" data-act="pedit" data-id="${esc(id)}">Bearbeiten</button>${canManageAll(p.teams) ? `<button type="button" class="btn danger" data-act="pdel" data-id="${esc(id)}">Löschen</button>` : ''}` : ''}</div>`;
+  if(canManage(p.teams)) b += `<div class="small muted">„Einladung kopieren“ erzeugt einen Text mit Link und Login-E-Mail zum Weiterleiten per WhatsApp oder Mail.</div>`;
   return sheetWrap(pName(p), b);
 }
 function sheetPForm(id){
@@ -1068,7 +1109,7 @@ function sheetTForm(id){
     <div class="fld"><label for="tFb">Link zur Mannschaftsseite auf fussball.de</label><input id="tFb" name="fbUrl" type="url" value="${esc(t.fbUrl||'')}" placeholder="https://www.fussball.de/mannschaft/…"></div>
     <span class="lbl">Feste Trainingszeiten</span>
     ${tr.map((x,i) => `<div class="f3" style="grid-template-columns:1.1fr 1fr 1fr"><select name="tag${i}" aria-label="Wochentag ${i+1}"><option value="">–</option>${[1,2,3,4,5,6,0].map(d => `<option value="${d}" ${String(x.tag)===String(d)?'selected':''}>${WDL[d]}</option>`).join('')}</select><input name="von${i}" type="time" value="${esc(x.von||'')}" aria-label="von"><input name="bis${i}" type="time" value="${esc(x.bis||'')}" aria-label="bis"><input name="ort${i}" value="${esc(x.ort||'')}" placeholder="Ort (optional)" aria-label="Ort" style="grid-column:1/-1"></div>`).join('')}
-    <button class="btn primary" type="submit">Speichern</button>${id ? `<button type="button" class="btn danger" data-act="teamdel" data-id="${esc(id)}">Mannschaft löschen</button>` : ''}</form>`;
+    <button class="btn primary" type="submit">Speichern</button>${id && S.isAdmin ? `<button type="button" class="btn danger" data-act="teamdel" data-id="${esc(id)}">Mannschaft löschen</button>` : ''}</form>`;
   return sheetWrap(id ? t.name + ' bearbeiten' : 'Neue Mannschaft', b);
 }
 function sheetSerie(teamId){
@@ -1132,7 +1173,7 @@ document.addEventListener('click', async ev => {
       case 'player': openSheet('player', id); break;
       case 'pnew': openSheet('pform', null); break;
       case 'pedit': openSheet('pform', id); break;
-      case 'pdel': askConfirm(`${pName(S.players[id])} mit Kontaktdaten löschen?`, 'Löschen', async () => { const lg = (S.contacts[id] && S.contacts[id].loginEmails) || []; await syncLogins(id, lg, []); await del('players', id); if(S.contacts[id]) await del('contacts', id); if(S.meId === id) setMe(null); closeSheet(); toast('Gelöscht.'); }); break;
+      case 'pdel': askConfirm(`${pName(S.players[id])} mit Kontaktdaten löschen?`, 'Löschen', async () => { const lg = (S.contacts[id] && S.contacts[id].loginEmails) || []; await syncLogins(id, lg, []); if(S.contacts[id]) await del('contacts', id); await del('players', id); if(S.meId === id) setMe(null); closeSheet(); toast('Gelöscht.'); }); break;
       case 'pinvite': { const p = S.players[id]; const lg = (S.contacts[id] && S.contacts[id].loginEmails) || []; if(!lg.length){ toast('Erst beim Spieler eine Login-E-Mail eintragen.'); break; }
         await copyText(`Hallo ${p.vorname}, ab sofort findest du alle Termine von ${S.club.name || 'SGSO'} im Teamplaner: ${APP_URL}\n\nSo geht's: Link öffnen, „Mit Google anmelden“ oder „Konto anlegen“ wählen und dafür diese E-Mail verwenden: ${lg.join(' oder ')}\nDann bei jedem Termin zu- oder absagen. Tipp: Seite zum Startbildschirm hinzufügen.`, 'Einladung kopiert. Per WhatsApp oder Mail weitergeben.'); break; }
       case 'authgoogle': { S.authMsg = ''; const prov = new GoogleAuthProvider(); prov.setCustomParameters({prompt:'select_account'}); try { await signInWithPopup(auth, prov); } catch(e){ if(e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) await signInWithRedirect(auth, prov); else { S.authMsg = authErr(e); render(); } } break; }
@@ -1145,7 +1186,8 @@ document.addEventListener('click', async ev => {
       case 'logout': closeSheet(); await pushCleanup(); pushInitDone = false; S.push = null; await signOut(auth); break;
       case 'pushon': await enablePush(); break;
       case 'pushlater': lsSet('sgso-push-later', '1'); render(); break;
-      case 'roledel': askConfirm(`Zugang für ${id} entziehen?`, 'Entziehen', async () => { await deleteDoc(doc(fs, 'roles', id)); await loadRoles(); }); break;
+      case 'roleadmindel': if(id === S.email){ toast('Deine eigenen Admin-Rechte kannst du nicht entfernen.'); break; } askConfirm(`Admin-Rechte von ${id} entfernen?`, 'Entfernen', () => saveRole(id, r => { r.admin = false; })); break;
+      case 'roleteamdel': { const tid = el.dataset.team; askConfirm(`${id} aus ${S.teams[tid]?.name || tid} entfernen?`, 'Entfernen', () => saveRole(id, r => { TEAM_ROLES.forEach(([k]) => { r[k] = (r[k]||[]).filter(x => x !== tid); }); })); break; }
       case 'ics1': { const e = S.events[id]; downloadFile('termin-' + e.datum + '.ics', toICS([{id, ...e}])); break; }
       case 'icsme': { const evs = myUpcoming(); if(!evs.length){ toast('Keine kommenden Termine.'); break; } downloadFile('meine-termine.ics', toICS(evs)); break; }
       case 'icsfilter': { const evs = filteredEvents(); if(!evs.length){ toast('Keine Termine in der Auswahl.'); break; } downloadFile('termine.ics', toICS(evs)); break; }
@@ -1227,14 +1269,21 @@ document.addEventListener('submit', async ev => {
       } catch(e){ S.authMsg = authErr(e); render(); }
       return;
     }
-    if(f.dataset.form === 'role'){
+    if(f.dataset.form === 'roleadmin'){
       const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
-      await setDoc(doc(fs, 'roles', m), {role: d.role === 'admin' ? 'admin' : 'trainer', at: Date.now(), by: S.email});
-      f.reset(); toast(m + ' ist jetzt ' + (d.role === 'admin' ? 'Admin.' : 'Trainer.')); await loadRoles(); return;
+      await saveRole(m, r => { r.admin = true; }); f.reset(); toast(m + ' ist jetzt Admin.'); return;
+    }
+    if(f.dataset.form === 'roleteam'){
+      const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
+      const tid = f.dataset.team, role = d.role;
+      await saveRole(m, r => { TEAM_ROLES.forEach(([k]) => { r[k] = (r[k]||[]).filter(x => x !== tid); }); r[role].push(tid); });
+      f.reset(); toast(m + ' ist jetzt ' + (TEAM_ROLES.find(x => x[0] === role) || ['', role])[1] + ' bei ' + (S.teams[tid]?.name || tid) + '.'); return;
     }
     if(f.dataset.form === 'event'){
-      if(!d.teams.length){ toast('Bitte mindestens eine Mannschaft wählen.'); return; }
       const base = id ? clone(S.events[id]) : {status:'geplant', quelle:'manuell', dienste:[]};
+      d.teams = [...new Set([...d.teams, ...lockedTeams(base.teams)])];
+      if(!d.teams.length){ toast('Bitte mindestens eine Mannschaft wählen.'); return; }
+      if(!canManage(d.teams)){ toast('Du kannst nur Termine deiner Mannschaften anlegen.'); return; }
       const e = {...base, typ:d.typ, teams:d.teams, datum:d.datum, zeit:d.zeit||'', ende:d.ende||'', treff:d.treff||'', ort:d.ort||'', notiz:d.notiz||''};
       if(d.typ === 'spiel'){ e.gegner = d.gegner||''; e.heim = d.heim !== '0'; e.wettbewerb = d.wettbewerb||''; e.ergebnis = d.ergebnis||''; e.titel = ''; if(!e.treff && e.zeit) e.treff = addMin(e.zeit, -(e.heim ? +S.club.treffHeim : +S.club.treffAus)); }
       else { e.titel = d.titel || (d.typ === 'training' ? 'Training' : 'Termin'); }
@@ -1245,6 +1294,8 @@ document.addEventListener('submit', async ev => {
       const nid = id || uid(); await put('events', nid, e); toast('Termin gespeichert.'); openSheet('event', nid);
     } else if(f.dataset.form === 'player'){
       const base = id ? clone(S.players[id]) : {};
+      d.teams = [...new Set([...d.teams, ...lockedTeams(base.teams)])];
+      if(!S.isAdmin && !canManage(d.teams)){ toast('Bitte eine deiner Mannschaften auswählen.'); return; }
       const p = {...base, vorname:d.vorname, name:d.name, geb:d.geb||'', teams:d.teams, rolle:d.rolle||'Spieler', nummer:d.nummer||'', status:d.status||'aktiv', notiz:d.notiz||''};
       const oldLogins = (id && S.contacts[id] && S.contacts[id].loginEmails) || [];
       const c = {tel:d.tel||'', mail:d.mail||'', eltern:d.eltern||'', elternTel:d.elternTel||'', elternMail:d.elternMail||'', loginEmails: parseMails(d.loginEmails)};
@@ -1283,6 +1334,7 @@ document.addEventListener('submit', async ev => {
         remSpielTage:+d.remSpielTage||0, remSpielZeit:d.remSpielZeit||'18:00', remTrainingStd:+d.remTrainingStd||0, remEventTage:+d.remEventTage||0, remEventZeit:d.remEventZeit||'18:00',
         vapidKey: S.isAdmin ? (d.vapidKey||'').trim() : (S.club.vapidKey||'')}); toast('Einstellungen gespeichert. Erinnerungen werden angepasst.');
     } else if(f.dataset.form === 'post'){
+      if(!S.isAdmin && !d.teams.length){ toast('Bitte mindestens eine Mannschaft wählen.'); return; }
       await put('posts', uid(), {text:d.text, teams:d.teams, autor:d.autor||'', at:Date.now()}); f.reset(); toast('Veröffentlicht.');
     }
   } catch(e){ console.error(e); toast(errMsg(e)); }
@@ -1291,8 +1343,10 @@ document.addEventListener('submit', async ev => {
 async function doPImport(){
   const rows = parsePlayersCSV(S.pimp.text); if(!rows.length) return;
   const exist = new Set(Object.values(S.players).map(p => norm(p.vorname+p.name+(p.geb||''))));
-  const fresh = rows.filter(r => !exist.has(norm(r.vorname+r.name+(r.geb||''))));
-  await batch(fresh, async r => { const id = uid(); await put('players', id, {vorname:r.vorname, name:r.name, geb:r.geb, teams:matchTeams(r.teamsRaw, S.teams), rolle:'Spieler', nummer:'', status:'aktiv', notiz:''}); const lg = parseMails(r.mail); if(r.tel || r.mail) await put('contacts', id, {tel:r.tel, mail:r.mail, eltern:'', elternTel:'', elternMail:'', loginEmails: lg}); if(lg.length) await syncLogins(id, [], lg); });
+  let fresh = rows.filter(r => !exist.has(norm(r.vorname+r.name+(r.geb||''))));
+  const skipped = S.isAdmin ? [] : fresh.filter(r => !matchTeams(r.teamsRaw, S.teams).some(t => canManage([t])));
+  if(skipped.length){ fresh = fresh.filter(r => !skipped.includes(r)); toast(skipped.length + ' Zeilen übersprungen: keine deiner Mannschaften angegeben.'); }
+  await batch(fresh, async r => { const id = uid(); await put('players', id, {vorname:r.vorname, name:r.name, geb:r.geb, teams:matchTeams(r.teamsRaw, S.teams).filter(t => canManage([t])), rolle:'Spieler', nummer:'', status:'aktiv', notiz:''}); const lg = parseMails(r.mail); if(r.tel || r.mail) await put('contacts', id, {tel:r.tel, mail:r.mail, eltern:'', elternTel:'', elternMail:'', loginEmails: lg}); if(lg.length) await syncLogins(id, [], lg); });
   toast(fresh.length + ' Personen übernommen' + (rows.length > fresh.length ? ', ' + (rows.length-fresh.length) + ' bereits vorhanden.' : '.'));
   S.pimp.text = ''; S.view = 'spieler'; S.sub = null; render();
 }
@@ -1423,7 +1477,7 @@ function viewAuth(){
       </ul><button type="button" class="btn small" style="margin-top:8px" data-act="authgoogleinstead">Abmelden und mit Google anmelden</button></details></div>`;
   }
   if(S.auth === 'setup') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ersteinrichtung</b><span>Die App ist noch leer. Du wirst als <b>Vereins-Admin</b> eingetragen (${esc(S.email)}) und die Mannschaften Männer, Alte Herren, A-, B- und C-Jugend werden angelegt. Danach kannst du Trainer freischalten und Spieler einladen.</span><button type="button" class="btn primary" data-act="authsetup">Als Admin einrichten</button><button type="button" class="btn small" data-act="logout">Abmelden</button></div>`;
-  if(S.auth === 'noaccess') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Noch nicht freigeschaltet</b><span>Du bist als <b>${esc(S.email)}</b> angemeldet, aber diese E-Mail ist noch keinem Spieler zugeordnet. Bitte deinem Trainer genau diese Adresse geben. Er trägt sie beim Spieler unter „Login-E-Mails“ ein.</span><button type="button" class="btn primary" data-act="authcheck">Erneut prüfen</button><button type="button" class="btn small" data-act="logout">Mit anderer E-Mail anmelden</button></div>`;
+  if(S.auth === 'noaccess') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Noch nicht freigeschaltet</b><span>Du bist als <b>${esc(S.email)}</b> angemeldet, aber diese E-Mail ist noch keiner Mannschaft zugeordnet.</span><ul class="small" style="margin:0;padding-left:18px"><li><b>Spieler und Eltern:</b> Der Trainer trägt die Adresse beim Spieler unter „Login-E-Mails“ ein.</li><li><b>Trainer, Betreuer, Helfer:</b> Ein Admin ordnet dich unter Mehr → Zugänge einer Mannschaft zu.</li></ul><button type="button" class="btn primary" data-act="authcheck">Erneut prüfen</button><button type="button" class="btn small" data-act="logout">Mit anderer E-Mail anmelden</button></div>`;
   const reg = S.authMode === 'register';
   return `${head}${msg}
     <div class="card pad" style="display:flex;flex-direction:column;gap:12px">
@@ -1445,21 +1499,24 @@ async function resolveAccess(){
   try {
     await u.getIdToken(true);
     const [r, l, setup] = await Promise.all([getDoc(doc(fs, 'roles', S.email)), getDoc(doc(fs, 'logins', S.email)), getDoc(doc(fs, 'config', 'setup'))]);
-    S.role = r.exists() ? (r.data().role || 'trainer') : null;
-    S.isStaff = !!S.role; S.isAdmin = S.role === 'admin'; S.canEdit = S.isStaff;
+    const rd = r.exists() ? r.data() : null;
+    S.isAdmin = !!rd && (rd.admin === true || rd.role === 'admin');
+    S.trainerTeams = (rd && rd.trainer) || []; S.betreuerTeams = (rd && rd.betreuer) || []; S.helferTeams = (rd && rd.helfer) || [];
+    S.manageTeams = [...new Set([...S.trainerTeams, ...S.betreuerTeams])];
+    S.isStaff = S.isAdmin || S.manageTeams.length > 0; S.canEdit = S.isStaff;
     S.myPlayers = l.exists() ? (l.data().playerIds || []) : [];
-    if(!S.isStaff && !S.myPlayers.length){ S.auth = setup.exists() ? 'noaccess' : 'setup'; render(); return; }
+    if(!S.isStaff && !S.helferTeams.length && !S.myPlayers.length){ S.auth = setup.exists() ? 'noaccess' : 'setup'; render(); return; }
   } catch(e){ console.error(e); S.authMsg = 'Zugriff auf die Vereinsdaten nicht möglich. Sind die Firestore-Regeln veröffentlicht?'; S.auth = 'noaccess'; render(); return; }
   S.authMsg = ''; S.auth = 'in'; S.mode = 'db';
   const sm = lsGet('sgso-me');
   if(S.isStaff) S.meId = sm || null;
   else S.meId = S.myPlayers.includes(sm) ? sm : S.myPlayers[0];
-  S.f.scope = S.isStaff && !S.meId ? 'alle' : 'meine';
+  S.f.scope = S.meId ? 'meine' : 'alle';
   subscribeAll(); render();
 }
 async function doSetup(){
   const b = writeBatch(fs);
-  b.set(doc(fs, 'roles', S.email), {role:'admin', at:Date.now()});
+  b.set(doc(fs, 'roles', S.email), {admin:true, trainer:[], betreuer:[], helfer:[], at:Date.now()});
   b.set(doc(fs, 'config', 'setup'), {done:true, at:Date.now(), by:S.email});
   await b.commit();
   await auth.currentUser.getIdToken(true);
@@ -1470,7 +1527,17 @@ async function doSetup(){
   await resolveAccess();
 }
 let unsubs = [], evUnsubs = [], teamKey = null;
-function myTeamIds(){ const t = new Set(); S.myPlayers.forEach(pid => (S.players[pid]?.teams || []).forEach(x => t.add(x))); return [...t].sort(); }
+function myTeamIds(){ const t = new Set(S.helferTeams); S.myPlayers.forEach(pid => (S.players[pid]?.teams || []).forEach(x => t.add(x))); return [...t].sort(); }
+/* Trainer/Betreuer laden die Kontaktdaten nur der Spieler ihrer Mannschaften – einzeln, weil die Regeln je Spieler prüfen */
+const contactsTried = new Set();
+async function loadTeamContacts(){
+  const ids = Object.entries(S.players).filter(([id,p]) => canManage(p.teams) && !contactsTried.has(id)).map(([id]) => id);
+  if(!ids.length) return;
+  ids.forEach(id => contactsTried.add(id));
+  const found = {};
+  await batch(ids, async id => { try { const d = await getDoc(doc(fs, 'contacts', id)); if(d.exists()) found[id] = d.data(); } catch(e){} });
+  if(Object.keys(found).length){ S.contacts = {...S.contacts, ...found}; scheduleRender(); }
+}
 function stopAll(){ unsubs.concat(evUnsubs).forEach(u => { try { u(); } catch(e){} }); unsubs = []; evUnsubs = []; teamKey = null; }
 function subscribeAll(){
   stopAll();
@@ -1489,10 +1556,10 @@ function subscribeAll(){
     const from = addDays(todayStr(), -120);
     listen(query(collection(fs, 'events'), where('datum', '>=', from)), 'events');
     listen(query(collection(fs, 'att'), where('datum', '>=', from)), 'att');
-    listen(collection(fs, 'contacts'), 'contacts');
+    if(S.isAdmin) listen(collection(fs, 'contacts'), 'contacts');
   }
   function onPlayers(){
-    if(S.isStaff) return;
+    if(S.isStaff){ if(!S.isAdmin) loadTeamContacts(); return; }
     const teams = myTeamIds(); const key = teams.join(',');
     if(key === teamKey) return; teamKey = key;
     evUnsubs.forEach(u => u()); evUnsubs = [];
@@ -1510,7 +1577,7 @@ function init(){
   S.auth = 'loading'; render();
   getRedirectResult(auth).catch(e => { S.authMsg = authErr(e); render(); });
   onAuthStateChanged(auth, u => {
-    if(!u){ stopAll(); S.verifySent = 0; S.verifyErr = ''; S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; COLS.forEach(c => S[c] = {}); render(); return; }
+    if(!u){ stopAll(); S.verifySent = 0; S.verifyErr = ''; S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; S.trainerTeams = []; S.betreuerTeams = []; S.helferTeams = []; S.manageTeams = []; contactsTried.clear(); COLS.forEach(c => S[c] = {}); render(); return; }
     resolveAccess();
   });
 }

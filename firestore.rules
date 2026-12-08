@@ -1,5 +1,8 @@
 rules_version = '2';
 // SGSO Teamplaner – Firestore-Sicherheitsregeln
+// Rollen: Admin gilt für den ganzen Verein. Trainer, Betreuer und Helfer gelten immer für eine Mannschaft
+// (roles/{email}: {admin: bool, trainer: [teamIds], betreuer: [teamIds], helfer: [teamIds]}).
+// Spieler und Eltern erhalten Zugang über logins/{email}: {playerIds: [...]} und damit über die Mannschaften ihrer Spieler.
 // In der Firebase-Konsole unter Firestore Database → Regeln einfügen und „Veröffentlichen“.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -8,23 +11,35 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
     function email() { return request.auth.token.email.lower(); }
-    function isStaff() { return signedIn() && exists(/databases/$(database)/documents/roles/$(email())); }
-    function isAdmin() { return isStaff() && get(/databases/$(database)/documents/roles/$(email())).data.role == 'admin'; }
-    function isMember() { return isStaff() || (signedIn() && exists(/databases/$(database)/documents/logins/$(email()))); }
+    function hasRole() { return signedIn() && exists(/databases/$(database)/documents/roles/$(email())); }
+    function roleDoc() { return get(/databases/$(database)/documents/roles/$(email())).data; }
+    function isAdmin() { return hasRole() && (roleDoc().get('admin', false) == true || roleDoc().get('role', '') == 'admin'); }
+    function trainerTeams() { return hasRole() ? roleDoc().get('trainer', []) : []; }
+    function manageTeams() { return hasRole() ? roleDoc().get('trainer', []).concat(roleDoc().get('betreuer', [])) : []; }
+    function isStaff() { return isAdmin() || manageTeams().size() > 0; }
+    function isMember() { return hasRole() || (signedIn() && exists(/databases/$(database)/documents/logins/$(email()))); }
     function myPlayers() { return get(/databases/$(database)/documents/logins/$(email())).data.playerIds; }
+
+    // Mannschaftsbezogene Prüfungen (Trainer oder Betreuer)
+    function manageAny(ts) { return isAdmin() || ts.hasAny(manageTeams()); }
+    function manageAll(ts) { return isAdmin() || (ts.size() > 0 && ts.hasOnly(manageTeams())); }
+    // Alle hinzugefügten oder entfernten Mannschaften müssen eigene sein
+    function teamChangeOk(before, after) {
+      return isAdmin() || before.toSet().difference(after.toSet()).union(after.toSet().difference(before.toSet())).hasOnly(manageTeams());
+    }
+    function teamsOf(d) { return d.get('teams', []); }
 
     // Ersteinrichtung: nur solange config/setup nicht existiert
     match /config/setup {
       allow read: if signedIn();
       allow create: if signedIn()
         && !exists(/databases/$(database)/documents/config/setup)
-        && getAfter(/databases/$(database)/documents/roles/$(email())).data.role == 'admin';
+        && getAfter(/databases/$(database)/documents/roles/$(email())).data.admin == true;
     }
     match /config/club {
       allow read: if isMember();
-      allow write: if isStaff();
+      allow write: if isAdmin();
     }
-    // Signal an den Erinnerungs-Versand: Standardzeiten neu berechnen
     match /config/remBackfill {
       allow read, write: if isStaff();
     }
@@ -37,33 +52,59 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Trainer/Admins (Dokument-ID = E-Mail in Kleinbuchstaben)
+    // Rollen (Dokument-ID = E-Mail in Kleinbuchstaben) – nur Admins vergeben sie
     match /roles/{mail} {
-      allow read: if signedIn() && (mail == email() || isStaff());
+      allow read: if signedIn() && (mail == email() || isAdmin());
       allow create: if isAdmin()
-        || (signedIn() && mail == email() && request.resource.data.role == 'admin' && !exists(/databases/$(database)/documents/config/setup));
+        || (signedIn() && mail == email() && request.resource.data.admin == true
+            && !exists(/databases/$(database)/documents/config/setup));
       allow update, delete: if isAdmin();
     }
 
-    // Zuordnung Login-E-Mail → Spieler
+    // Zuordnung Login-E-Mail → Spieler (pflegen Trainer/Betreuer beim Spielerprofil)
     match /logins/{mail} {
       allow read: if signedIn() && (mail == email() || isStaff());
       allow write: if isStaff();
     }
 
-    match /teams/{id}   { allow read: if isMember(); allow write: if isStaff(); }
-    match /players/{id} { allow read: if isMember(); allow write: if isStaff(); }
-    match /events/{id}  { allow read: if isMember(); allow write: if isStaff(); }
-    match /posts/{id}   { allow read: if isMember(); allow write: if isStaff(); }
+    // Mannschaften: anlegen/löschen nur Admin, bearbeiten (inkl. Rollen & Aufgaben) Admin oder Trainer der Mannschaft
+    match /teams/{id} {
+      allow read: if isMember();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || id in trainerTeams();
+    }
 
-    // Telefon, E-Mail, Eltern: nur Trainer
-    match /contacts/{id} { allow read, write: if isStaff(); }
+    // Spieler und Termine: nur für eigene Mannschaften
+    match /players/{id} {
+      allow read: if isMember();
+      allow create: if manageAll(teamsOf(request.resource.data));
+      allow update: if manageAny(teamsOf(resource.data)) && teamChangeOk(teamsOf(resource.data), teamsOf(request.resource.data));
+      allow delete: if manageAll(teamsOf(resource.data));
+    }
+    match /events/{id} {
+      allow read: if isMember();
+      allow create: if manageAll(teamsOf(request.resource.data));
+      allow update: if manageAny(teamsOf(resource.data)) && teamChangeOk(teamsOf(resource.data), teamsOf(request.resource.data));
+      allow delete: if manageAll(teamsOf(resource.data));
+    }
+    // Pinnwand: ohne Mannschaft (= an alle) nur Admin
+    match /posts/{id} {
+      allow read: if isMember();
+      allow create: if manageAll(teamsOf(request.resource.data));
+      allow update, delete: if manageAll(teamsOf(resource.data));
+    }
 
-    // Zu-/Absagen: Trainer alles, Spieler/Eltern nur für die eigenen Spieler
+    // Telefon, E-Mail, Eltern: nur Admin sowie Trainer/Betreuer der Mannschaften des Spielers
+    match /contacts/{pid} {
+      allow read, write: if isAdmin()
+        || (isStaff() && manageAny(get(/databases/$(database)/documents/players/$(pid)).data.get('teams', [])));
+    }
+
+    // Zu-/Absagen: Trainer/Betreuer der Mannschaft alles, Spieler/Eltern nur für die eigenen Spieler
     match /att/{eid} {
       allow read: if isMember();
-      allow delete: if isStaff();
-      allow create, update: if isStaff() || (isMember() && onlyOwn());
+      allow delete: if manageAny(teamsOf(resource.data));
+      allow create, update: if manageAny(teamsOf(request.resource.data)) || (isMember() && onlyOwn());
     }
     function onlyOwn() {
       let before = resource == null ? {} : resource.data.get('a', {});

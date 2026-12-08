@@ -13,6 +13,15 @@ Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren
 - **Spieltagsdienste verteilen:** teilt bei kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein (Abkreiden & Platzaufbau, Bälle & Trikots, Schiri & Gäste, Abbau & Kabine); wer am wenigsten dran war, kommt zuerst
 - **„Meine Aufgaben“** (Mehr): eigene Rollen mit Aufgaben und die nächsten eigenen Dienste
 
+## Rollen und Rechte
+- **Admin** (ganzer Verein): alles, inkl. Mannschaften anlegen/löschen, Vereinseinstellungen und Zugänge vergeben (Mehr → Zugänge & Rollen).
+- Alle weiteren Rollen gelten **immer für eine Mannschaft**:
+  - **Trainer:** Kader, Termine, Zusagen, Dienste, Rollen & Aufgaben und Mannschaftsdaten der eigenen Mannschaft; sieht deren Kontaktdaten.
+  - **Betreuer:** Termine, Zusagen und Dienste der eigenen Mannschaft; sieht deren Kontaktdaten.
+  - **Helfer:** sieht Termine und Dienste der Mannschaft.
+  - **Spieler / Eltern:** Zugang über „Login-E-Mails“ im Spielerprofil; sehen die Termine ihrer Mannschaften und sagen nur für sich zu/ab.
+- Gespeichert in `roles/{email}` als `{admin, trainer: [teamIds], betreuer: [teamIds], helfer: [teamIds]}`; die Firestore-Regeln prüfen jede Änderung gegen die Mannschaften der Person.
+
 ## Betrieb (Firebase, kostenlos im Spark-Tarif)
 `index.html` ist eine einzelne Datei ohne Build-Schritt. Daten, Anmeldung und Rechte laufen über Firebase (Projekt `sgso-teamplaner-dcf68`, Firestore in Frankfurt).
 
