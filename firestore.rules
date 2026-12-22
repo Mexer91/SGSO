@@ -2,6 +2,7 @@ rules_version = '2';
 // SGSO Teamplaner – Firestore-Sicherheitsregeln
 // Rollen: Admin gilt für den ganzen Verein. Trainer, Betreuer und Helfer gelten immer für eine Mannschaft
 // (roles/{email}: {admin: bool, trainer: [teamIds], betreuer: [teamIds], helfer: [teamIds]}).
+// Finanzen gelten vereinsweit: roles/{email}.finanzen = 'schreiben' (Schatzmeister) oder 'lesen' (Kassenprüfer).
 // Spieler und Eltern erhalten Zugang über logins/{email}: {playerIds: [...]} und damit über die Mannschaften ihrer Spieler.
 // In der Firebase-Konsole unter Firestore Database → Regeln einfügen und „Veröffentlichen“.
 service cloud.firestore {
@@ -28,6 +29,56 @@ service cloud.firestore {
       return isAdmin() || before.toSet().difference(after.toSet()).union(after.toSet().difference(before.toSet())).hasOnly(manageTeams());
     }
     function teamsOf(d) { return d.get('teams', []); }
+
+    // ---------- Finanzen: nur Admin, Schatzmeister (schreiben) und Kassenprüfer (lesen) ----------
+    function finRole() { return hasRole() ? roleDoc().get('finanzen', '') : ''; }
+    function finRead() { return isAdmin() || finRole() in ['schreiben', 'lesen']; }
+    function finWrite() { return isAdmin() || finRole() == 'schreiben'; }
+    // Abgeschlossene Jahre sind für alle gesperrt, auch für Admins (erst wieder öffnen)
+    function yearOpen(fy) {
+      return !exists(/databases/$(database)/documents/finyears/$(fy))
+        || get(/databases/$(database)/documents/finyears/$(fy)).data.get('zu', false) != true;
+    }
+    function finValid(d) { return d.jahr is int && d.fy == d.verein + '_' + string(d.jahr) && d.by == email() && yearOpen(d.fy); }
+    match /finbook/{id} {
+      allow read: if finRead();
+      allow create: if finWrite() && finValid(request.resource.data) && bookingOk(request.resource.data);
+      allow update: if finWrite() && yearOpen(resource.data.fy) && finValid(request.resource.data) && bookingOk(request.resource.data);
+      allow delete: if finWrite() && yearOpen(resource.data.fy);
+    }
+    function bookingOk(d) {
+      return d.cent is int && d.cent > 0 && d.art in ['ein', 'aus', 'um'] && d.status in ['bezahlt', 'offen']
+        && (d.status == 'offen' || d.datum.matches('^' + string(d.jahr) + '-[0-9]{2}-[0-9]{2}$'));
+    }
+    match /findocs/{id} {
+      allow read: if finRead();
+      allow create: if finWrite() && finValid(request.resource.data);
+      allow update: if finWrite() && yearOpen(resource.data.fy) && finValid(request.resource.data)
+        && request.resource.data.hash == resource.data.hash && request.resource.data.teile == resource.data.teile;
+      allow delete: if finWrite() && yearOpen(resource.data.fy);
+      // Dateiinhalt: wird vor dem Dokument geschrieben und danach nie verändert
+      match /teile/{n} {
+        allow read: if finRead();
+        allow create: if finWrite() && !exists(/databases/$(database)/documents/findocs/$(id));
+        allow delete: if finWrite() && (!exists(/databases/$(database)/documents/findocs/$(id))
+          || yearOpen(get(/databases/$(database)/documents/findocs/$(id)).data.fy));
+      }
+    }
+    // Abschluss setzen darf der Schatzmeister, wieder öffnen nur ein Admin
+    match /finyears/{fy} {
+      allow read: if finRead();
+      allow create: if finWrite() && request.resource.data.by == email();
+      allow update: if request.resource.data.by == email() && (isAdmin() || (finWrite() && resource.data.get('zu', false) != true));
+    }
+    match /finconf/{v} {
+      allow read: if finRead();
+      allow write: if finWrite();
+    }
+    // Änderungsprotokoll: nur anhängen
+    match /finlog/{id} {
+      allow read: if finRead();
+      allow create: if finWrite() && request.resource.data.by == email();
+    }
 
     // Ersteinrichtung: nur solange config/setup nicht existiert
     match /config/setup {

@@ -13,14 +13,28 @@ Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren
 - **Spieltagsdienste verteilen:** teilt bei kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein (Abkreiden & Platzaufbau, Bälle & Trikots, Schiri & Gäste, Abbau & Kabine); wer am wenigsten dran war, kommt zuerst
 - **„Meine Aufgaben“** (Mehr): eigene Rollen mit Aufgaben und die nächsten eigenen Dienste
 
+- **Finanzen** (Mehr → Finanzen, nur Admin, Schatzmeister, Kassenprüfer): siehe unten
+
+## Finanzen
+- **Verein und Jahr:** Bis 2027 führt der FSV Oberwiera die Bücher, ab 2028 die SGSO als weiterführender Verein. Der FSV bleibt danach für Restbuchungen wählbar. Das Umstellungsjahr steht in `finanzen.js` als `SGSO_AB`.
+- **Belege:** PDF, Foto oder E-Rechnung (XML) hochladen. Aus PDF und XML liest die App Betrag, Datum, Fälligkeit, Rechnungsnummer und IBAN vor. Fotos werden verkleinert, dort sind die Angaben einzutippen. Doppelte Dateien werden erkannt. Höchstens 8 MB je Datei.
+- **Zahlungen:** von Hand erfassen oder den Kontoauszug als CSV aus dem Online-Banking einlesen. Offene Rechnungen werden dabei als bezahlt markiert, bereits Eingelesenes übersprungen. Die App überweist nichts.
+- **Steuer:** Einnahmen und Ausgaben nach den vier Bereichen, Ampel zu Freigrenzen und Pauschalen je Person, Drei-Jahres-Übersicht für KSt 1 und Anlage Gem, Steuermappe zum Drucken, Buchungen als CSV, Belege als ZIP. Übermittelt wird in Mein ELSTER. Die App ist eine Rechenhilfe, keine Steuerberatung und keine zertifizierte Buchhaltung.
+- **Jahresabschluss:** sperrt Buchungen und Belege eines Jahres in den Firestore-Regeln, nur ein Admin kann wieder öffnen. Jede Änderung steht im Änderungsprotokoll.
+- **Speicher:** Belege liegen in Teilen in Firestore (`findocs/{id}/teile`), weil Firebase Storage den kostenpflichtigen Blaze-Tarif verlangt. Sie teilen sich 1 GiB Gratis-Speicher mit den übrigen Daten. Regelmäßig das ZIP als Sicherung herunterladen.
+- **Grenzwerte** stehen in `finanz-logik.js` unter `grenzen()` (Stand 2026) und sind bei Gesetzesänderungen anzupassen.
+- **Freischalten:** 1. neue `firestore.rules` in Firebase veröffentlichen, 2. App-Dateien veröffentlichen, 3. Mehr → Zugänge & Rollen → Finanzen: Schatzmeister und Kassenprüfer eintragen.
+- **Belege und Kontoauszüge nie ins GitHub-Repo legen**, es ist öffentlich.
+
 ## Rollen und Rechte
 - **Admin** (ganzer Verein): alles, inkl. Mannschaften anlegen/löschen, Vereinseinstellungen und Zugänge vergeben (Mehr → Zugänge & Rollen).
+- **Schatzmeister** und **Kassenprüfer** gelten ebenfalls vereinsweit, aber nur für den Bereich Finanzen (schreiben bzw. nur lesen).
 - Alle weiteren Rollen gelten **immer für eine Mannschaft**:
   - **Trainer:** Kader, Termine, Zusagen, Dienste, Rollen & Aufgaben und Mannschaftsdaten der eigenen Mannschaft; sieht deren Kontaktdaten.
   - **Betreuer:** Termine, Zusagen und Dienste der eigenen Mannschaft; sieht deren Kontaktdaten.
   - **Helfer:** sieht Termine und Dienste der Mannschaft.
   - **Spieler / Eltern:** Zugang über „Login-E-Mails“ im Spielerprofil; sehen die Termine ihrer Mannschaften und sagen nur für sich zu/ab.
-- Gespeichert in `roles/{email}` als `{admin, trainer: [teamIds], betreuer: [teamIds], helfer: [teamIds]}`; die Firestore-Regeln prüfen jede Änderung gegen die Mannschaften der Person.
+- Gespeichert in `roles/{email}` als `{admin, finanzen, trainer: [teamIds], betreuer: [teamIds], helfer: [teamIds]}`; die Firestore-Regeln prüfen jede Änderung gegen die Mannschaften der Person.
 
 ## Betrieb (Firebase, kostenlos im Spark-Tarif)
 `index.html` ist eine einzelne Datei ohne Build-Schritt. Daten, Anmeldung und Rechte laufen über Firebase (Projekt `sgso-teamplaner-dcf68`, Firestore in Frankfurt).
@@ -56,6 +70,7 @@ Versand: GitHub Actions (`.github/workflows/erinnerungen.yml`) prüft alle 10 Mi
 
 ## Dateien
 - `index.html` – Teamplaner (Firebase)
+- `finanzen.js`, `finanz-logik.js` – Finanzbereich (Oberfläche und Rechenlogik), Tests mit `npm test`
 - `firestore.rules` – Sicherheitsregeln für Firestore
 - `rem.js` – Erinnerungslogik (App und Versand)
 - `scripts/send-reminders.mjs`, `.github/workflows/erinnerungen.yml` – Versand der Erinnerungen

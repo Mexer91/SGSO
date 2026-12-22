@@ -185,7 +185,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getMessaging, getToken, deleteToken, isSupported as messagingSupported, onMessage } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
 import { REM_DEFAULTS, defaultRem, effectiveRem, berlinNowStr, addMinutesStr } from './rem.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, setDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, writeBatch, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, setDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, writeBatch, arrayUnion, arrayRemove, orderBy, limit, Bytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyB3Ofoi0ZJqhkTjbbbQ_ehh94D3WckjuS8",
@@ -414,7 +414,7 @@ const LS_KEY = 'sgso-teamplaner-v1';
 
 const S = {
   mode:'loading', note:'', canEdit:false, attWrite:false, readOnlyHit:false,
-  auth:'loading', authMode:'login', authMsg:'', verifySent:0, verifyErr:'', verifyBusy:false, email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null, trainerTeams:[], betreuerTeams:[], helferTeams:[], manageTeams:[],
+  auth:'loading', authMode:'login', authMsg:'', verifySent:0, verifyErr:'', verifyBusy:false, email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null, fin:'', trainerTeams:[], betreuerTeams:[], helferTeams:[], manageTeams:[],
   club:{...DEFAULT_CLUB}, teams:{}, players:{}, contacts:{}, events:{}, att:{}, posts:{},
   meId:null, view:'termine', sub:null,
   f:{scope:'alle', team:'', typ:'', zeit:'kommend'}, pf:{q:'', team:'', inaktiv:false},
@@ -444,9 +444,13 @@ function myTeamRole(t){ return S.trainerTeams.includes(t) ? 'Trainer' : S.betreu
 function roleLabel(){
   if(S.isAdmin) return 'Admin';
   const parts = teamList().map(t => { const r = myTeamRole(t.id); return r ? r + ' ' + (t.kurz || t.name) : ''; }).filter(Boolean);
+  if(S.fin) parts.unshift(finName(S.fin));
   if(parts.length) return parts.join(', ');
   return 'Spieler/Eltern';
 }
+const FIN_ROLES = [['schreiben','Schatzmeister'],['lesen','Kassenprüfer']];   // vereinsweit, unabhängig von Mannschaften
+function finName(k){ return (FIN_ROLES.find(x => x[0] === k) || ['', ''])[1]; }
+function canFin(){ return S.isAdmin || !!finName(S.fin); }
 function lockedTeams(teams){ return (teams||[]).filter(t => !canManage([t])); }
 function tchip(id){ const t = S.teams[id]; if(!t) return ''; return `<span class="tchip" style="--tc:${esc(t.farbe||'#888')}">${esc(t.kurz||t.name)}</span>`; }
 function pName(p){ return p ? (p.vorname+' '+p.name).trim() : 'Unbekannt'; }
@@ -533,6 +537,39 @@ async function batch(items, fn, onProg){
     await Promise.all(items.slice(i, i+size).map(fn));
     done = Math.min(items.length, i+size); onProg && onProg(done, items.length);
   }
+}
+
+/* ---------- Finanzen: eigenes Modul, wird erst bei Bedarf geladen ---------- */
+let FIN = null, finErr = '';
+/* Belege liegen in Teilen unter 1 MB in Firestore (findocs/{id}/teile/{n}), weil Firebase Storage im Spark-Tarif nicht verfügbar ist. */
+const finStore = {
+  start(cb, onErr){
+    const ab = new Date().getFullYear() - 5, hör = (q, c) => unsubs.push(onSnapshot(q, snap => { const o = {}; snap.forEach(d => o[d.id] = d.data()); cb(c, o); }, e => { console.error(c, e); onErr(e); }));
+    hör(query(collection(fs, 'finbook'), where('jahr', '>=', ab)), 'finbook');
+    hör(query(collection(fs, 'findocs'), where('jahr', '>=', ab)), 'findocs');
+    hör(collection(fs, 'finyears'), 'finyears'); hör(collection(fs, 'finconf'), 'finconf');
+  },
+  _log(b, info, alt){ b.set(doc(collection(fs, 'finlog')), {at:Date.now(), by:S.email, info, alt: alt ? JSON.stringify(alt) : ''}); },
+  async put(col, id, data, info, alt){ const b = writeBatch(fs); b.set(doc(fs, col, id), {...clone(data), at:Date.now(), by:S.email}); this._log(b, info, alt); await b.commit(); },
+  async del(col, id, info, alt){ const b = writeBatch(fs); b.delete(doc(fs, col, id)); this._log(b, info, alt); await b.commit(); },
+  async putFile(id, meta, bytes, size){
+    for(let i = 0; i * size < bytes.length; i++) await setDoc(doc(fs, 'findocs', id, 'teile', String(i)), {b: Bytes.fromUint8Array(bytes.slice(i * size, (i + 1) * size))});
+    await this.put('findocs', id, meta, 'Dokument hochgeladen: ' + meta.titel);
+  },
+  async getFile(id, n){
+    const teile = []; for(let i = 0; i < n; i++){ const d = await getDoc(doc(fs, 'findocs', id, 'teile', String(i))); if(!d.exists()) throw new Error('Beleg unvollständig'); teile.push(d.data().b.toUint8Array()); }
+    const out = new Uint8Array(teile.reduce((a, t) => a + t.length, 0)); let p = 0; teile.forEach(t => { out.set(t, p); p += t.length; }); return out;
+  },
+  async delFile(id, n, info, alt){ const b = writeBatch(fs); for(let i = 0; i < n; i++) b.delete(doc(fs, 'findocs', id, 'teile', String(i))); b.delete(doc(fs, 'findocs', id)); this._log(b, info, alt); await b.commit(); },
+  async log(n){ const o = []; (await getDocs(query(collection(fs, 'finlog'), orderBy('at', 'desc'), limit(n)))).forEach(d => o.push(d.data())); return o; },
+};
+async function loadFin(){
+  if(FIN || !canFin()) return; finErr = '';
+  try { const m = await import('./finanzen.js'); if(FIN) return;
+    FIN = m.createFinance({esc, uid, toast, errMsg, open: (t, x) => openSheet('fin', t, x), close: closeSheet, confirm: askConfirm, copy: copyText, save: downloadFile, render: scheduleRender, store: finStore,
+      rights: () => ({write: S.isAdmin || S.fin === 'schreiben', admin: S.isAdmin})});
+  } catch(e){ console.error(e); finErr = 'Finanzbereich konnte nicht geladen werden. Verbindung prüfen und Seite neu laden.'; }
+  scheduleRender();
 }
 
 /* ---------- render core ---------- */
@@ -783,8 +820,10 @@ function viewMehr(){
   if(S.sub === 'einstellungen') return viewSettings();
   if(S.sub === 'zugaenge') return viewZugaenge();
   if(S.sub === 'aufgaben') return viewAufgaben();
+  if(S.sub === 'finanzen' && canFin()) return back + (FIN ? FIN.view() : `<div class="empty"><b>${finErr ? 'Nicht geladen' : 'Lädt…'}</b>${esc(finErr)}</div>`);
   const tiles = [
     ['aufgaben','Meine Aufgaben','Rollen, Ämter und Dienste', true],
+    ['finanzen','Finanzen','Belege, Zahlungen, Steuererklärung', canFin()],
     ['pinnwand','Pinnwand','Infos an Mannschaften', true],
     ['import','fussball.de-Import','Spielplan einfügen oder .ics laden', S.canEdit],
     ['statistik','Trainingsbeteiligung','Zu- und Absagen je Spieler', true],
@@ -965,11 +1004,11 @@ function viewExport(){
     <div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Terminliste</b><span class="small muted">Die Termine der aktuellen Auswahl im Reiter „Termine“ (${filteredEvents().length} Termine), inkl. Zu-/Absagen.</span><div class="row"><button type="button" class="btn" data-act="dl" data-what="events">CSV herunterladen</button><button type="button" class="btn" data-act="icsfilter">Als Kalenderdatei</button></div></div>`;
 }
 /* Zugänge: Admin global, Trainer/Betreuer/Helfer je Mannschaft, Spieler/Eltern über Login-E-Mails */
-function normRole(r){ r = r || {}; return {admin: r.admin === true || r.role === 'admin', trainer:[...(r.trainer||[])], betreuer:[...(r.betreuer||[])], helfer:[...(r.helfer||[])]}; }
+function normRole(r){ r = r || {}; return {admin: r.admin === true || r.role === 'admin', trainer:[...(r.trainer||[])], betreuer:[...(r.betreuer||[])], helfer:[...(r.helfer||[])], finanzen: finName(r.finanzen) ? r.finanzen : ''}; }
 async function saveRole(mail, change){
   const cur = normRole(S.roles && S.roles[mail]);
   change(cur);
-  const empty = !cur.admin && !cur.trainer.length && !cur.betreuer.length && !cur.helfer.length;
+  const empty = !cur.admin && !cur.trainer.length && !cur.betreuer.length && !cur.helfer.length && !cur.finanzen;
   if(empty) await deleteDoc(doc(fs, 'roles', mail));
   else await setDoc(doc(fs, 'roles', mail), {...cur, at: Date.now(), by: S.email});
   await loadRoles();
@@ -979,7 +1018,7 @@ function viewZugaenge(){
   if(S.roles === null){ return back + `<div class="empty"><b>Lädt…</b></div>`; }
   const roles = Object.entries(S.roles).map(([m,r]) => [m, normRole(r)]);
   const admins = roles.filter(([,r]) => r.admin).map(([m]) => m).sort();
-  const legacy = roles.filter(([,r]) => !r.admin && !r.trainer.length && !r.betreuer.length && !r.helfer.length).map(([m]) => m);
+  const legacy = roles.filter(([,r]) => !r.admin && !r.trainer.length && !r.betreuer.length && !r.helfer.length && !r.finanzen).map(([m]) => m);
   let h = back + `<h2 style="font-size:24px">Zugänge & Rollen</h2>
     <div class="card pad small muted"><b style="color:var(--ink)">Admin</b> gilt für den ganzen Verein. Alle anderen Rollen gelten immer für eine Mannschaft:
       <b style="color:var(--ink)">Trainer</b> pflegen Kader, Termine, Zusagen, Dienste und Rollen ihrer Mannschaft. <b style="color:var(--ink)">Betreuer</b> pflegen Termine, Zusagen und Dienste und sehen die Kontakte. <b style="color:var(--ink)">Helfer</b> sehen die Termine und Dienste der Mannschaft.
@@ -987,6 +1026,10 @@ function viewZugaenge(){
   h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Admins (ganzer Verein)</b>
     ${admins.map(m => `<div class="row between"><span style="overflow-wrap:anywhere">${esc(m)}${m === S.email ? ' <span class="small muted">(du)</span>' : ''}</span>${m === S.email ? '' : `<button type="button" class="btn small danger" data-act="roleadmindel" data-id="${esc(m)}">Entfernen</button>`}</div>`).join('')}
     <form class="row f" data-form="roleadmin" style="flex-direction:row;flex-wrap:nowrap"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail für neuen Admin" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn small primary" type="submit">Admin hinzufügen</button></form></div>`;
+  const fin = roles.filter(([,r]) => r.finanzen).sort((a,b) => a[0].localeCompare(b[0]));
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Finanzen (ganzer Verein)</b><span class="small muted">Schatzmeister buchen und laden Belege hoch, Kassenprüfer sehen alles, ändern aber nichts. Admins haben immer Zugriff.</span>
+    ${fin.map(([m,r]) => `<div class="row between"><span style="overflow-wrap:anywhere"><span class="pill ${r.finanzen === 'schreiben' ? 'p-spiel' : 'p-training'}">${finName(r.finanzen)}</span> ${esc(m)}</span><button type="button" class="btn small danger" data-act="rolefindel" data-id="${esc(m)}" aria-label="${esc(m)} entfernen">×</button></div>`).join('')}
+    <form class="f" data-form="rolefin" style="flex-direction:row;flex-wrap:wrap;gap:6px"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail" style="flex:1 1 180px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><select name="role" aria-label="Rolle" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)">${FIN_ROLES.map(([k,l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn small primary" type="submit">Zuordnen</button></form></div>`;
   teamList().forEach(t => {
     const members = roles.map(([m,r]) => { const k = TEAM_ROLES.find(([k]) => r[k].includes(t.id)); return k ? {m, k:k[0], l:k[1]} : null; }).filter(Boolean)
       .sort((a,b) => TEAM_ROLES.findIndex(x => x[0] === a.k) - TEAM_ROLES.findIndex(x => x[0] === b.k) || a.m.localeCompare(b.m));
@@ -1019,7 +1062,7 @@ function viewSettings(){
       ${S.isAdmin ? `<div class="fld"><label for="cVap">Web-Push-Schlüssel (Firebase → Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate)</label><input id="cVap" name="vapidKey" value="${esc(c.vapidKey||'')}" placeholder="B…" autocomplete="off"></div>` : ''}
       <button class="btn primary" type="submit">Speichern</button></form>`;
   }
-  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Konto</b><span class="small muted">Angemeldet als ${esc(S.email)} · ${S.isAdmin ? 'Admin' : S.isStaff ? 'Trainer' : 'Spieler/Eltern'}</span><div><button type="button" class="btn" data-act="logout">Abmelden</button></div></div>`;
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Konto</b><span class="small muted">Angemeldet als ${esc(S.email)} · ${esc(roleLabel())}</span><div><button type="button" class="btn" data-act="logout">Abmelden</button></div></div>`;
   return h;
 }
 
@@ -1041,6 +1084,7 @@ function renderSheet(liveOnly){
   else if(sh.type === 'whoami') html = sheetWho();
   else if(sh.type === 'aemter') html = sheetAemter(sh.id);
   else if(sh.type === 'aform') html = sheetAForm(sh.id, sh.extra && sh.extra.aid);
+  else if(sh.type === 'fin'){ const x = FIN && FIN.sheet(sh.id, sh.extra); html = x ? sheetWrap(x[0], x[1]) : ''; }
   if(!html){ closeSheet(); return; }
   root.innerHTML = html;
   const nb = root.querySelector('.sheet-b'); if(nb && body) nb.scrollTop = st;
@@ -1226,6 +1270,7 @@ document.addEventListener('click', async ev => {
       case 'pushon': await enablePush(); break;
       case 'pushlater': lsSet('sgso-push-later', '1'); render(); break;
       case 'roleadmindel': if(id === S.email){ toast('Deine eigenen Admin-Rechte kannst du nicht entfernen.'); break; } askConfirm(`Admin-Rechte von ${id} entfernen?`, 'Entfernen', () => saveRole(id, r => { r.admin = false; })); break;
+      case 'rolefindel': askConfirm(`Finanzrechte von ${id} entfernen?`, 'Entfernen', () => saveRole(id, r => { r.finanzen = ''; })); break;
       case 'roleteamdel': { const tid = el.dataset.team; askConfirm(`${id} aus ${S.teams[tid]?.name || tid} entfernen?`, 'Entfernen', () => saveRole(id, r => { TEAM_ROLES.forEach(([k]) => { r[k] = (r[k]||[]).filter(x => x !== tid); }); })); break; }
       case 'ics1': { const e = S.events[id]; downloadFile('termin-' + e.datum + '.ics', toICS([{id, ...e}])); break; }
       case 'icsme': { const evs = myUpcoming(); if(!evs.length){ toast('Keine kommenden Termine.'); break; } downloadFile('meine-termine.ics', toICS(evs)); break; }
@@ -1253,7 +1298,7 @@ document.addEventListener('click', async ev => {
         if(!plan.length){ toast('Keine kommenden Heimspiele ohne Spieltagsdienste gefunden.'); break; }
         askConfirm(`${plan.length} kommende Heimspiele ohne Spieltagsdienste gefunden. Je 2 Spieler im Wechsel einteilen?`, 'Einteilen', async () => { await batch(plan, x => { const e = clone(S.events[x.id]); e.dienste = (e.dienste||[]).concat(x.dienste); return put('events', x.id, e); }); toast('Dienste für ' + plan.length + ' Heimspiele eingeteilt.'); }); break; }
       case 'importteam': S.view = 'mehr'; S.sub = 'import'; S.imp.team = id; render(); break;
-      case 'sub': S.view = 'mehr'; S.sub = el.dataset.sub || null; if(S.sub === 'zugaenge'){ S.roles = null; loadRoles(); } render(); $('#main').scrollTop = 0; break;
+      case 'sub': S.view = 'mehr'; S.sub = el.dataset.sub || null; if(S.sub === 'zugaenge'){ S.roles = null; loadRoles(); } if(S.sub === 'finanzen') loadFin(); render(); $('#main').scrollTop = 0; break;
       case 'impparse': { const rows = parseFbText(S.imp.text, ownKeys(S.club)); S.imp.rows = classifyRows(rows, S.imp.team); toast(rows.length ? rows.length + ' Spiele erkannt.' : 'Keine Spiele erkannt. Text prüfen oder „Mit Claude erkennen“ nutzen.'); render(); break; }
       case 'impai': await aiParse(); break;
       case 'impdo': await doImport(); break;
@@ -1314,6 +1359,10 @@ document.addEventListener('submit', async ev => {
     if(f.dataset.form === 'roleadmin'){
       const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
       await saveRole(m, r => { r.admin = true; }); f.reset(); toast(m + ' ist jetzt Admin.'); return;
+    }
+    if(f.dataset.form === 'rolefin'){
+      const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
+      await saveRole(m, r => { r.finanzen = d.role; }); f.reset(); toast(m + ' ist jetzt ' + finName(d.role) + '.'); return;
     }
     if(f.dataset.form === 'roleteam'){
       const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
@@ -1543,11 +1592,11 @@ async function resolveAccess(){
     const [r, l, setup] = await Promise.all([getDoc(doc(fs, 'roles', S.email)), getDoc(doc(fs, 'logins', S.email)), getDoc(doc(fs, 'config', 'setup'))]);
     const rd = r.exists() ? r.data() : null;
     S.isAdmin = !!rd && (rd.admin === true || rd.role === 'admin');
-    S.trainerTeams = (rd && rd.trainer) || []; S.betreuerTeams = (rd && rd.betreuer) || []; S.helferTeams = (rd && rd.helfer) || [];
+    S.trainerTeams = (rd && rd.trainer) || []; S.betreuerTeams = (rd && rd.betreuer) || []; S.helferTeams = (rd && rd.helfer) || []; S.fin = (rd && finName(rd.finanzen) && rd.finanzen) || '';
     S.manageTeams = [...new Set([...S.trainerTeams, ...S.betreuerTeams])];
     S.isStaff = S.isAdmin || S.manageTeams.length > 0; S.canEdit = S.isStaff;
     S.myPlayers = l.exists() ? (l.data().playerIds || []) : [];
-    if(!S.isStaff && !S.helferTeams.length && !S.myPlayers.length){ S.auth = setup.exists() ? 'noaccess' : 'setup'; render(); return; }
+    if(!S.isStaff && !S.helferTeams.length && !S.myPlayers.length && !S.fin){ S.auth = setup.exists() ? 'noaccess' : 'setup'; render(); return; }
   } catch(e){ console.error(e); S.authMsg = 'Zugriff auf die Vereinsdaten nicht möglich. Sind die Firestore-Regeln veröffentlicht?'; S.auth = 'noaccess'; render(); return; }
   S.authMsg = ''; S.auth = 'in'; S.mode = 'db';
   const sm = lsGet('sgso-me');
@@ -1619,7 +1668,8 @@ function init(){
   S.auth = 'loading'; render();
   getRedirectResult(auth).catch(e => { S.authMsg = authErr(e); render(); });
   onAuthStateChanged(auth, u => {
-    if(!u){ stopAll(); S.verifySent = 0; S.verifyErr = ''; S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; S.trainerTeams = []; S.betreuerTeams = []; S.helferTeams = []; S.manageTeams = []; contactsTried.clear(); COLS.forEach(c => S[c] = {}); render(); return; }
+    if(!u && FIN){ location.reload(); return; }   // Finanzdaten nicht im Speicher lassen
+    if(!u){ stopAll(); S.fin = ''; S.verifySent = 0; S.verifyErr = ''; S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; S.trainerTeams = []; S.betreuerTeams = []; S.helferTeams = []; S.manageTeams = []; contactsTried.clear(); COLS.forEach(c => S[c] = {}); render(); return; }
     resolveAccess();
   });
 }
