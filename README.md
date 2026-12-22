@@ -37,7 +37,7 @@ Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren
 - Gespeichert in `roles/{email}` als `{admin, finanzen, trainer: [teamIds], betreuer: [teamIds], helfer: [teamIds]}`; die Firestore-Regeln prüfen jede Änderung gegen die Mannschaften der Person.
 
 ## Betrieb (Firebase, kostenlos im Spark-Tarif)
-`index.html` ist eine einzelne Datei ohne Build-Schritt. Daten, Anmeldung und Rechte laufen über Firebase (Projekt `sgso-teamplaner-dcf68`, Firestore in Frankfurt).
+`index.html` ist eine einzelne Datei ohne Build-Schritt. Daten, Anmeldung und Rechte laufen über Firebase (Projekt `sgso-teamplaner-dcf68`, Firestore in der EU, Google-Verbund `eur3`).
 
 **Einmalige Einrichtung**
 1. Firebase → Firestore Database → **Regeln**: Inhalt von `firestore.rules` einfügen → *Veröffentlichen*.

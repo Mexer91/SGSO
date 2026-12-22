@@ -834,7 +834,7 @@ function viewMehr(){
     ['einstellungen','Einstellungen','Verein, Heim-Erkennung, Treffzeiten', true],
   ].filter(t => t[3]);
   return `<h2 style="font-size:24px">Mehr</h2><div class="grid2">${tiles.map(t => `<button type="button" class="tile" data-act="sub" data-sub="${t[0]}"><b>${t[1]}</b><span class="muted small">${t[2]}</span></button>`).join('')}</div>
-  <div class="card pad small muted"><b style="color:var(--ink)">Rechte und Datenschutz.</b> Telefonnummern, E-Mails und Elternkontakte sehen nur Trainer. Spieler sehen nur die Termine ihrer Mannschaften, Zu-/Absagen und die Pinnwand und können nur für sich selbst zu- oder absagen. Für Jugendspieler die Einwilligung der Erziehungsberechtigten zur Speicherung einholen. Daten liegen in Firebase (Google), Standort Frankfurt.</div>`;
+  <div class="card pad small muted"><b style="color:var(--ink)">Rechte und Datenschutz.</b> Telefonnummern, E-Mails und Elternkontakte sehen nur Trainer. Spieler sehen nur die Termine ihrer Mannschaften, Zu-/Absagen und die Pinnwand und können nur für sich selbst zu- oder absagen. Für Jugendspieler die Einwilligung der Erziehungsberechtigten zur Speicherung einholen. Daten liegen in Firebase (Google), Speicherort EU (Google-Rechenzentren).</div>`;
 }
 const back = `<button type="button" class="back" data-act="sub" data-sub="">‹ Zurück</button>`;
 
