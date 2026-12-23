@@ -2,6 +2,7 @@
 // Läuft alle 10 Minuten über GitHub Actions. Benötigt das Secret FIREBASE_SERVICE_ACCOUNT.
 import admin from 'firebase-admin';
 import { REM_DEFAULTS, defaultRem, effectiveRem, berlinNowStr, addMinutesStr } from '../rem.js';
+import { isClubEvent } from '../kalender-logik.js';
 
 const APP_URL = process.env.APP_URL || 'https://mexer91.github.io/SGSO/';
 const LOOKBACK_MIN = 360;          // Erinnerungen, die bis zu 6 Std. überfällig sind, werden noch verschickt
@@ -60,7 +61,7 @@ tokensSnap.docs.forEach(d => { const m = (d.data().email || '').toLowerCase(); (
 
 const fmtDay = ds => { const [y, m, d] = ds.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d)); return `${WD[x.getUTCDay()]}, ${d}.${m}.`; };
 const relDay = ds => ds === today ? 'Heute' : ds === addMinutesStr(`${today}T12:00`, 1440).slice(0, 10) ? 'Morgen' : fmtDay(ds);
-const teamLabel = e => (e.teams || []).map(t => teams[t]?.kurz || teams[t]?.name || t).join('/');
+const teamLabel = e => isClubEvent(e) ? '' : (e.teams || []).map(t => teams[t]?.kurz || teams[t]?.name || t).join('/');
 function title(e) {
   const t = teamLabel(e);
   if (e.typ === 'spiel') return `${t ? t + ': ' : ''}${e.heim ? 'Heimspiel gegen ' : 'Auswärts bei '}${e.gegner || 'Gegner'}`;

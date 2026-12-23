@@ -1,11 +1,14 @@
 # SGSO Teamplaner
 
-Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren, A-, B-, C-Jugend).
+Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren, A-Jugend bis Bambini).
 
 ## Funktionen
 - **Spielerliste:** Vorname, Name, Geburtstag, mehrere Mannschaften, Telefon, E-Mail, Rolle, Rückennummer, Erziehungsberechtigte, CSV-Import aus Excel
 - **Jahrgangsprüfung:** Warnung bei falschem Jahrgang, Hinweis „spielt hoch“ (Saisonwechsel 1.7.)
 - **Termine:** Training, Spiele, Sonstiges – manuell, als Trainingsserie oder per Import, mehreren Mannschaften zuordenbar; automatische Treffzeit
+- **Kalender:** Monatsansicht unter Termine → „Kalender“, farbig nach Gruppe; Tag antippen zeigt dessen Termine. Filter nach Mannschaft, Veranstaltungen und Rahmentermine
+- **Veranstaltungen und Rahmentermine:** Vereinstermine ohne Mannschaft, auch mehrtägig und als „Vorschlag“ markierbar. Anlegen nur Admin. Veranstaltungen sehen alle, Rahmentermine zeigt die App nur Admins, Trainern und Betreuern
+- **Vereinskalender übernehmen** (Mehr, nur Admin): Tabelle als CSV einlesen, Vorschau prüfen, übernehmen. Erneutes Einlesen übernimmt nur Neues und Geändertes. **Die CSV nicht ins GitHub-Repo legen**, es ist öffentlich.
 - **fussball.de-Import:** kopierten Spielplan einfügen oder .ics-Datei laden; erkennt Duplikate und Spielverlegungen
 - **Persönliche Ansicht „Meine“:** jeder sieht nur die Termine seiner Mannschaften; persönlicher Link `#p-<id>`
 - **Zu-/Absagen, Dienste, Pinnwand, Trainingsbeteiligung, Geburtstage, CSV-Export**
@@ -71,6 +74,7 @@ Versand: GitHub Actions (`.github/workflows/erinnerungen.yml`) prüft alle 10 Mi
 ## Dateien
 - `index.html` – Teamplaner (Firebase)
 - `finanzen.js`, `finanz-logik.js` – Finanzbereich (Oberfläche und Rechenlogik), Tests mit `npm test`
+- `kalender-logik.js` – Kalender und Einlesen des Vereinskalenders (Rechenlogik)
 - `firestore.rules` – Sicherheitsregeln für Firestore
 - `rem.js` – Erinnerungslogik (App und Versand)
 - `scripts/send-reminders.mjs`, `.github/workflows/erinnerungen.yml` – Versand der Erinnerungen
