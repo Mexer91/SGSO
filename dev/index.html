@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SGSO Teamplaner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#1d6a43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SGSO">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: App-Shell – Kopfzeile, scrollender Inhalt, Tab-Leiste unten. Karten wie Zeilen eines Spielberichtsbogens. */
+  --bg:#f2f5f1; --surface:#ffffff; --ink:#16201a; --muted:#5b6a60; --line:#d8e0d9; --accent:#1d6a43; --accent-ink:#ffffff; --accent-soft:#e1efe6;
+  --ok:#1b7a3d; --ok-soft:#e2f3e7; --no:#b42318; --no-soft:#fbe8e6; --maybe:#a96300; --maybe-soft:#fcefd8;
+  --shadow:0 1px 2px rgba(20,40,28,.06),0 6px 18px rgba(20,40,28,.06);
+  --font-d:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --font-b:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1411; --surface:#17201b; --ink:#e5ece7; --muted:#9caaa1; --line:#2a3630; --accent:#52c487; --accent-ink:#04200f; --accent-soft:#1b3326;
+    --ok:#62d394; --ok-soft:#173223; --no:#ff8f84; --no-soft:#3b1e1b; --maybe:#f1b84f; --maybe-soft:#3a2c13; --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1411; --surface:#17201b; --ink:#e5ece7; --muted:#9caaa1; --line:#2a3630; --accent:#52c487; --accent-ink:#04200f; --accent-soft:#1b3326;
+  --ok:#62d394; --ok-soft:#173223; --no:#ff8f84; --no-soft:#3b1e1b; --maybe:#f1b84f; --maybe-soft:#3a2c13; --shadow:none; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--font-b);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-d);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0}
+.app{display:flex;flex-direction:column;height:100%}
+header.top{padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.env{display:inline-block;vertical-align:3px;margin-left:8px;border-radius:6px;padding:1px 7px;font:700 12px var(--font-b);letter-spacing:.04em;background:var(--accent-soft);color:var(--accent)}
+.env.dev{background:#b45309;color:#fff}
+[data-env="dev"] header.top{box-shadow:inset 0 4px 0 #b45309}
+.crest{width:36px;height:36px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 15px var(--font-d);letter-spacing:.04em;flex:none}
+.top h1{font-size:22px;line-height:1.1}
+.top .sub{font-size:13px;color:var(--muted)}
+.top .grow{flex:1;min-width:0}
+.me-btn{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:820px;margin:0 auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:14px}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;background:none;padding:8px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted);cursor:pointer}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current="page"]{color:var(--accent);font-weight:700}
+.banner{border-radius:10px;padding:10px 12px;font-size:14px;background:var(--maybe-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--maybe) 30%,transparent)}
+.banner.info{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:7px 12px;font-size:14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.month{font:700 15px var(--font-d);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:6px 2px -4px}
+.list{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.pad{padding:14px}
+.ev{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--tc,var(--line));border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}
+.ev.cancel{opacity:.6}
+.ev.cancel .ev-title{text-decoration:line-through}
+.ev-date{text-align:center;line-height:1}
+.ev-date b{display:block;font:700 26px var(--font-d)}
+.ev-date span{font-size:12px;text-transform:uppercase;color:var(--muted);letter-spacing:.06em}
+.ev-title{font:600 19px/1.15 var(--font-d);margin:2px 0}
+.ev-meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.p-spiel{background:var(--accent-soft);color:var(--accent)}
+.p-training{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+.p-event{background:var(--maybe-soft);color:var(--maybe)}
+.p-cancel{background:var(--no-soft);color:var(--no)}
+.p-y{background:var(--ok-soft);color:var(--ok)}
+.p-n{background:var(--no-soft);color:var(--no)}
+.p-m{background:var(--maybe-soft);color:var(--maybe)}
+.p-o{background:color-mix(in srgb,var(--muted) 12%,transparent);color:var(--muted)}
+.tchip{display:inline-block;border-radius:6px;padding:0 6px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--tc) 15%,transparent);color:color-mix(in srgb,var(--tc) 70%,var(--ink));border:1px solid color-mix(in srgb,var(--tc) 35%,transparent);white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--no);border-color:color-mix(in srgb,var(--no) 40%,transparent)}
+.btn.small{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.block{width:100%}
+.fab{position:sticky;bottom:12px;align-self:flex-end;border-radius:999px;padding:12px 18px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.prow{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.ava{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--font-d);background:color-mix(in srgb,var(--tc,#888) 18%,var(--surface));color:color-mix(in srgb,var(--tc,#888) 75%,var(--ink))}
+.pname{font-weight:700}
+.warn{color:var(--maybe);font-size:12px;font-weight:600}
+.search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:4px;text-align:left;padding:14px;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.tile b{font:700 18px var(--font-d)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:15px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.stat{display:flex;gap:10px;flex-wrap:wrap}
+.stat span{font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--muted) 18%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+td input{width:100%;min-width:70px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+/* Kalender */
+.cal{overflow:hidden}
+.cal-h{display:flex;align-items:center;gap:6px;padding:10px 12px}
+.cal-h h2{flex:1;font-size:22px}
+.cal-h .btn{min-width:44px;min-height:40px}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
+.cal-w{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:5px 0}
+.cal-d{border:0;border-top:1px solid var(--line);background:none;min-height:54px;padding:4px 3px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-width:0;position:relative;text-align:left}
+.cal-d.out{opacity:.4}
+.cal-d.we{background:color-mix(in srgb,var(--muted) 6%,transparent)}
+.cal-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-variant-numeric:tabular-nums;flex:none}
+.cal-d.today .cal-n{box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}
+.cal-d[aria-pressed="true"] .cal-n{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.cal-m{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;width:100%}
+.cal-e{width:8px;height:8px;border-radius:50%;background:var(--tc);overflow:hidden;color:transparent;font-size:0}
+.cal-e.vs{background:none;box-shadow:inset 0 0 0 2px var(--tc)}
+.cal-e.ab{opacity:.35}
+.cal-x{font-size:11px;line-height:8px;color:var(--muted)}
+.cal-s{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--tc)}
+.gdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tc);margin-right:6px}
+@media (min-width:700px){.cal-d{min-height:92px;align-items:stretch}.cal-m{flex-direction:column;flex-wrap:nowrap}
+  .cal-e{width:auto;height:auto;border-radius:5px;padding:1px 5px;font-size:12px;line-height:16px;white-space:nowrap;text-overflow:ellipsis;color:color-mix(in srgb,var(--tc) 70%,var(--ink));background:color-mix(in srgb,var(--tc) 16%,transparent)}
+  .cal-e.vs{background:none;box-shadow:inset 0 0 0 1px var(--tc)}.cal-e.ab{text-decoration:line-through}.cal-x{line-height:14px}}
+/* Sheet */
+.scrim{position:fixed;inset:0;background:rgba(8,14,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92%;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
+@media (min-width:760px){.scrim{align-items:center}.sheet{border-radius:16px;max-height:88%}}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.sheet-h h2{font-size:22px;flex:1;min-width:0}
+.sheet-b{overflow-y:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.x{border:0;background:var(--bg);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:20px;line-height:1}
+form.f{display:flex;flex-direction:column;gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label,.lbl{font-size:13px;font-weight:600;color:var(--muted)}
+.fld input,.fld select,.fld textarea{padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);width:100%}
+.fld textarea{min-height:90px;resize:vertical}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:var(--surface);font-size:14px;cursor:pointer}
+.checks input{accent-color:var(--accent)}
+.rsvp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rsvp button{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}
+.rsvp .on-y{background:var(--ok);border-color:var(--ok);color:#fff}
+.rsvp .on-n{background:var(--no);border-color:var(--no);color:#fff}
+.rsvp .on-m{background:var(--maybe);border-color:var(--maybe);color:#fff}
+.att{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.att:last-child{border-bottom:0}
+.mini{display:inline-flex;gap:4px}
+.mini button{width:34px;height:30px;border-radius:7px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700;font-size:13px}
+.mini .on-y{background:var(--ok);color:#fff;border-color:var(--ok)}
+.mini .on-n{background:var(--no);color:#fff;border-color:var(--no)}
+.mini .on-m{background:var(--maybe);color:#fff;border-color:var(--maybe)}
+.empty{text-align:center;padding:28px 16px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font:700 20px var(--font-d);margin-bottom:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:40;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+details.help{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+details.help summary{cursor:pointer;font-weight:600}
+details.help ol{margin:8px 0 0;padding-left:20px}
+.back{border:0;background:none;color:var(--accent);font-weight:600;cursor:pointer;padding:0;align-self:flex-start}
+.hl{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+@media (max-width:420px){.f3{grid-template-columns:1fr 1fr}.kv{grid-template-columns:96px 1fr}}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="crest" id="crest">SG</div>
+    <div class="grow"><h1 id="clubName">SGSO Teamplaner</h1><div class="sub" id="modeLine">Lädt…</div></div>
+    <button class="me-btn" id="meBtn" data-act="whoami" type="button">Wer bist du?</button>
+  </header>
+  <main id="main"><div class="wrap"><div class="empty"><b>Lädt…</b>Daten werden geholt.</div></div></main>
+  <nav class="tabs" id="tabs" aria-label="Bereiche">
+    <button type="button" data-nav="termine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>Termine</button>
+    <button type="button" data-nav="spieler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.6.1 4.4 1.6 5 4.3"/></svg>Spieler</button>
+    <button type="button" data-nav="teams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12h6"/></svg>Teams</button>
+    <button type="button" data-nav="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18.5" cy="12" r="1.5"/></svg>Mehr</button>
+  </nav>
+</div>
+<div id="sheetRoot"></div>
+<div id="confirmRoot"></div>
+<div id="toastRoot"></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getMessaging, getToken, deleteToken, isSupported as messagingSupported, onMessage } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
+import { CLUB_GROUPS, isClubEvent, monthGrid, addMonths, lastDay, onDay, inMonth, parseVereinskalender, findGroup, sameGame, classifyKalender, kalenderEvent } from './kalender-logik.js';
+import { umgebung, pfad } from './umgebungen.js';
+import { istTest, testdaten } from './testdaten.js';
+import { REM_DEFAULTS, defaultRem, effectiveRem, berlinNowStr, addMinutesStr } from './rem.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fsDoc, collection as fsCollection, setDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, writeBatch, arrayUnion, arrayRemove, orderBy, limit, Bytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const ENV = umgebung(location);
+const IS_DEV = ENV.id === 'dev';
+const fbApp = initializeApp(ENV.firebase);
+const auth = getAuth(fbApp); auth.languageCode = 'de';
+let fs;
+try { fs = initializeFirestore(fbApp, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})}); }
+catch(e){ fs = initializeFirestore(fbApp, {}); }
+/* Alle Zugriffe laufen über doc() und collection() und landen damit im Datenbereich der Umgebung.
+   Nur fsDoc/fsCollection greifen direkt auf den QA-Bestand zu (Admin-Prüfung und Kopie nach DEV, beides nur lesend). */
+const doc = (ref, ...teile) => ref === fs ? fsDoc(fs, ...pfad(ENV, ...teile)) : fsDoc(ref, ...teile);
+const collection = (ref, ...teile) => fsCollection(fs, ...pfad(ENV, ...teile));
+
+/*LOGIC-START*/
+const pad = n => String(n).padStart(2, '0');
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WDL = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MONS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+function dstr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function todayStr(){ return dstr(new Date()); }
+function parseD(s){ const [y,m,d] = String(s).split('-').map(Number); return new Date(y, (m||1)-1, d||1); }
+function addDays(s, n){ const d = parseD(s); d.setDate(d.getDate()+n); return dstr(d); }
+function addMin(t, min){ if(!t || !/^\d{1,2}:\d{2}$/.test(t)) return ''; const [h,m] = t.split(':').map(Number); let x = ((h*60+m+min)%1440+1440)%1440; return pad(Math.floor(x/60))+':'+pad(x%60); }
+function seasonStart(d){ d = d || new Date(); return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear()-1; }
+function seasonOf(ds){ return seasonStart(parseD(ds)); }
+function ageOn(geb, ref){ if(!geb) return null; const b = parseD(geb), r = ref || new Date(); let a = r.getFullYear()-b.getFullYear(); if(r.getMonth()<b.getMonth() || (r.getMonth()===b.getMonth() && r.getDate()<b.getDate())) a--; return a; }
+/* Jahrgänge einer Juniorenklasse (U19 = A, U17 = B, U15 = C) für die laufende Saison (Stichtag 1.1., Saisonwechsel 1.7.) */
+function jahrgaenge(u, s){ if(!u) return null; s = s ?? seasonStart(); return [s-(u-1), s-(u-2)]; }
+function teamFit(team, geb, s){
+  if(!team || !geb) return null;
+  const y = parseD(geb).getFullYear();
+  if(team.u){ const [alt, jung] = jahrgaenge(team.u, s); if(y < alt) return {lvl:'warn', txt:'Jahrgang '+y+' zu alt für U'+team.u}; if(y > jung) return {lvl:'info', txt:'Jahrgang '+y+' spielt hoch'}; return {lvl:'ok', txt:'Jahrgang passt'}; }
+  if(team.ab){ const age = (s ?? seasonStart()) + 1 - y; if(age < team.ab) return {lvl:'warn', txt:'unter '+team.ab+' Jahre'}; }
+  return null;
+}
+function suggestTeam(teams, geb, s){
+  if(!geb) return null; const y = parseD(geb).getFullYear();
+  for(const [id,t] of Object.entries(teams)){ if(t.u){ const [a,j] = jahrgaenge(t.u, s); if(y>=a && y<=j) return id; } }
+  return null;
+}
+function norm(s){ return String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,''); }
+function isOwn(name, keys){ const n = String(name||'').toLowerCase(); return keys.some(k => k && n.includes(k)); }
+function ownKeys(club){ return String(club.heimKeys||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean); }
+
+const CLUB_PREFIX = /^(1\.\s*)?(sv|fc|fsv|sg|spg|tsv|vfb|vfl|ssv|bsg|esv|tus|spvgg|sc|tsg|ssg|sgm|jsg|fv|vfr|sportfreunde|sf|concordia|eintracht|union|motor|fortschritt|blau|gr[üu]n|rot|germania|borussia|einheit|lok|empor|traktor|chemie|stahl|dynamo|aufbau|post|kickers|viktoria|victoria|preu[sß]en|turbine|wacker|rotation|lokomotive|st\.|ks|ksv|usv|htsv|tsg|svh)\b/i;
+const COMP_RE = /\b(liga|pokal|klasse|turnier|freundschaftsspiel|testspiel|meisterschaft|staffel|hallen\w*|futsal|cup|spieltag|kreisoberliga|kreisliga|kreisklasse|kreispokal|bezirksliga|landesliga|landesklasse|oberliga|sachsenliga|th[üu]ringenliga|junioren|herren|alte herren|senioren|ü\s?\d\d|u\s?\d\d)\b/i;
+const NOISE_RE = /^(spielbericht|spielinfo|spiel-info|zum spiel|liveticker|live|details|tabelle|info|uhr|spielplan|ergebnis|ergebnisse|mehr|anzeigen|zur? .*seite|vorbericht|nachbericht|bericht|heim|gast|ausw[aä]rts|datum|zeit|anstoß|anstoss|wettbewerb|mannschaft|alle spiele|spiele)$/i;
+
+function parseFbText(txt, keys){
+  keys = keys || [];
+  const dateRe = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
+  const lines = String(txt).replace(/\r/g,'').split('\n').map(l => l.replace(/[   ]/g,' ').replace(/[-]/g,'').trim()).filter(Boolean);
+  const blocks = []; let cur = null;
+  for(const l of lines){ if(dateRe.test(l)){ cur = {lines:[l]}; blocks.push(cur); } else if(cur){ cur.lines.push(l); } }
+  const out = [];
+  for(const b of blocks){
+    const toks = [];
+    b.lines.forEach(l => l.split(/\t|\s\|\s|\||;/).map(x => x.trim()).filter(Boolean).forEach(x => toks.push(x)));
+    let datum = '', zeit = '', comp = [], teams = [], score = '', flags = [];
+    for(let t of toks){
+      const dm = t.match(dateRe);
+      if(dm && !datum){
+        let y = Number(dm[3]); if(y < 100) y += 2000;
+        datum = y+'-'+pad(dm[2])+'-'+pad(dm[1]);
+        let rest = t.replace(dateRe,' ');
+        const tm = rest.match(/(\d{1,2})[:.](\d{2})/);
+        if(tm){ zeit = pad(tm[1])+':'+tm[2]; rest = rest.replace(tm[0],' '); }
+        rest = rest.replace(/\b(Mo|Di|Mi|Do|Fr|Sa|So)(ntag|nntag|ttwoch|nnerstag|eitag|mstag|nabend|ntag)?\b\.?,?/gi,' ').replace(/\bUhr\b/gi,' ').replace(/[,\-–|]/g,' ').trim();
+        if(/[a-zäöü]{3,}/i.test(rest)) comp.push(rest.replace(/\s+/g,' '));
+        continue;
+      }
+      if(dm) continue;
+      const tm = t.match(/^(\d{1,2}):(\d{2})(\s*Uhr)?$/i);
+      if(tm && !zeit && teams.length === 0){ zeit = pad(tm[1])+':'+tm[2]; continue; }
+      if(/^\d{1,2}\s*:\s*\d{1,2}(\s*\(.*\))?(\s*n\.\s*V\.|\s*i\.\s*E\.)?$/i.test(t)){ if(teams.length) score = t.replace(/\s+/g,''); continue; }
+      if(/^[-:–|x]$|^vs\.?$|^gegen$/i.test(t)) continue;
+      if(NOISE_RE.test(t)) continue;
+      if(/abgesetzt|absetzung|abgesagt|nichtantritt|verlegt|annulliert|ausgefallen/i.test(t)){ flags.push(t); continue; }
+      const own = isOwn(t, keys);
+      if(!own && teams.length === 0 && COMP_RE.test(t) && !CLUB_PREFIX.test(t)){ comp.push(t); continue; }
+      const sp = t.split(/\s+[-–:]\s+|\s+vs\.?\s+|\s+gegen\s+/i);
+      if(sp.length === 2 && teams.length === 0 && /[a-zäöü]{2}/i.test(sp[0]) && /[a-zäöü]{2}/i.test(sp[1])){ teams = [sp[0].trim(), sp[1].trim()]; continue; }
+      if(/[a-zäöüß]{2,}/i.test(t) && teams.length < 2){ teams.push(t); continue; }
+    }
+    if(!datum) continue;
+    const heim = teams[0] || '', gast = teams[1] || '';
+    out.push({datum, zeit, heim, gast, wettbewerb: comp.join(' · '), score, flags: flags.join(', '), ort:''});
+  }
+  return out;
+}
+
+function icsUnesc(s){ return String(s||'').replace(/\\n/gi,'\n').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\'); }
+function parseICS(txt){
+  const un = String(txt).replace(/\r\n/g,'\n').replace(/\n[ \t]/g,'');
+  const out = [];
+  un.split(/BEGIN:VEVENT/i).slice(1).forEach(chunk => {
+    const body = chunk.split(/END:VEVENT/i)[0];
+    const get = k => { const m = body.match(new RegExp('^'+k+'(;[^:\\n]*)?:(.*)$','mi')); return m ? icsUnesc(m[2].trim()) : ''; };
+    const ds = get('DTSTART'); const m = ds.match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?(Z)?/);
+    if(!m) return;
+    let datum = m[1]+'-'+m[2]+'-'+m[3], zeit = '';
+    if(m[4]){
+      if(m[6]){ const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5])); datum = dstr(d); zeit = pad(d.getHours())+':'+pad(d.getMinutes()); }
+      else zeit = m[4]+':'+m[5];
+    }
+    const summary = get('SUMMARY');
+    const sp = summary.split(/\s+[-–:]\s+|\s+vs\.?\s+|\s+gegen\s+/i);
+    let heim = '', gast = '', wettbewerb = '';
+    if(sp.length >= 2){ heim = sp[0].trim(); gast = sp.slice(1).join(' - ').trim(); }
+    else { gast = summary; }
+    const cm = gast.match(/^(.*?)\s*\(([^)]*)\)\s*$/); if(cm){ gast = cm[1]; wettbewerb = cm[2]; }
+    out.push({datum, zeit, heim, gast, wettbewerb, ort: get('LOCATION'), uid: get('UID'), flags: /CANCELLED/i.test(get('STATUS')) ? 'abgesagt' : '', score:''});
+  });
+  return out;
+}
+function parsePlayersCSV(txt){
+  const lines = String(txt).replace(/\r/g,'').split('\n').map(l => l.trim()).filter(Boolean);
+  const out = [];
+  for(const l of lines){
+    const c = l.split(/;|\t/).map(x => x.trim());
+    if(/^vorname$/i.test(c[0]) || /^name$/i.test(c[0])) continue;
+    if(c.length < 2) continue;
+    let geb = '';
+    const dm = (c[2]||'').match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+    if(dm){ let y = +dm[3]; if(y < 100) y += y > 30 ? 1900 : 2000; geb = y+'-'+pad(dm[2])+'-'+pad(dm[1]); }
+    else if(/^\d{4}-\d{2}-\d{2}$/.test(c[2]||'')) geb = c[2];
+    out.push({vorname:c[0], name:c[1], geb, teamsRaw:c[3]||'', tel:c[4]||'', mail:c[5]||''});
+  }
+  return out;
+}
+function matchTeams(raw, teams){
+  const parts = String(raw).split(/[,/+&]| und /).map(s => norm(s)).filter(Boolean);
+  const ids = [];
+  for(const p of parts){
+    for(const [id,t] of Object.entries(teams)){
+      const cands = [t.name, t.kurz, id, t.u ? 'u'+t.u : ''].map(norm).filter(Boolean);
+      if(cands.some(c => c === p || (p.length >= 2 && (c.startsWith(p) || p.startsWith(c))))){ if(!ids.includes(id)) ids.push(id); break; }
+    }
+  }
+  return ids;
+}
+function fbKey(teamId, heim, gast, datum){ return 'fb:'+teamId+':'+seasonOf(datum)+':'+norm(heim).slice(0,40)+'|'+norm(gast).slice(0,40); }
+/*LOGIC-END*/
+
+const APP_URL = location.origin + location.pathname;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clone = o => JSON.parse(JSON.stringify(o ?? null));
+
+const DEFAULT_CLUB = {name:'SGSO', heimKeys:'Oberwiera, Schönberg, SGSO', treffHeim:60, treffAus:90, vapidKey:'', ...REM_DEFAULTS};
+const DEFAULT_TEAMS = {
+  herren:{name:'Männer', kurz:'Männer', order:1, farbe:'#1d6a43', ab:18, trainer:'', fbUrl:'', training:[]},
+  ah:{name:'Alte Herren', kurz:'AH', order:2, farbe:'#9a5b13', ab:32, trainer:'', fbUrl:'', training:[]},
+  a:{name:'A-Jugend', kurz:'A-Jgd', order:3, farbe:'#2456a6', u:19, trainer:'', fbUrl:'', training:[]},
+  b:{name:'B-Jugend', kurz:'B-Jgd', order:4, farbe:'#7a3fa0', u:17, trainer:'', fbUrl:'', training:[]},
+  c:{name:'C-Jugend', kurz:'C-Jgd', order:5, farbe:'#c2410c', u:15, trainer:'', fbUrl:'', training:[]},
+  d:{name:'D-Jugend', kurz:'D-Jgd', order:6, farbe:'#0e7490', u:13, trainer:'', fbUrl:'', training:[]},
+  e:{name:'E-Jugend', kurz:'E-Jgd', order:7, farbe:'#4d7c0f', u:11, trainer:'', fbUrl:'', training:[]},
+  f:{name:'F-Jugend', kurz:'F-Jgd', order:8, farbe:'#a16207', u:9, trainer:'', fbUrl:'', training:[]},
+  bambini:{name:'Bambini', kurz:'Bambini', order:9, farbe:'#be185d', u:7, trainer:'', fbUrl:'', training:[]},
+};
+const ROLES = ['Spieler','Torwart','Kapitän','Trainer','Co-Trainer','Betreuer'];
+const STAFF = ['Trainer','Co-Trainer','Betreuer'];
+const SPIELTAG_DIENSTE = ['Abkreiden & Platzaufbau','Bälle & Trikots','Schiri & Gäste','Abbau & Kabine'];
+const DIENSTE = [...SPIELTAG_DIENSTE,'Trikotwäsche','Fahrdienst','Kuchen / Verkauf','Linienrichter'];
+const RHYTHMEN = [['woche','Wöchentlich'],['spieltag','Zum Spieltag'],['veranst','Pro Veranstaltung'],['jahr','Jährlich / pro Saison']];
+const AGRUPPEN = ['Trainerteam','Mannschaftsrat','Spieler-Amt'];
+const AMT = (gruppe, name, o) => ({gruppe, name, anzahl:1, ressort:'', verein:'', ziel:'', woche:'', spieltag:'', veranst:'', jahr:'', aufwand:'', pids:[], vertr:'', ...o});
+const AEMTER_VORLAGE = [
+  AMT('Trainerteam','Trainer',{ziel:'Sportliche Entwicklung und Leistung der Mannschaft', woche:'Training planen und leiten\nSpielergespräche, Abstimmung mit Co-Trainer und Kapitän', spieltag:'Kader, Aufstellung und Taktik\nAufstellung im DFB-Net-Spielbericht eintragen (mit dem Kapitän)', jahr:'Saisonvorbereitung und Testspiele planen\nKaderplanung mit dem Vorstand: Zu- und Abgänge', aufwand:'wöchentlich alle Trainingseinheiten plus Planung · Spieltag ca. 3 Std. · jährlich Saison- und Kaderplanung'}),
+  AMT('Trainerteam','Co-Trainer',{ziel:'Den Trainer entlasten und vertreten', woche:'Trainingsteile übernehmen, z. B. Aufwärmen oder Gruppenarbeit\nAmt Statistik & Anwesenheit koordinieren', spieltag:'Bank betreuen, Auswechslungen\nDen Trainer bei Abwesenheit vertreten', jahr:'Saisonvorbereitung mitplanen\nFortbildung, z. B. Trainerlizenz', aufwand:'wöchentlich Trainingsteile · Spieltag ca. 3 Std. · jährlich Vorbereitung und Fortbildung'}),
+  /* Mannschaftsrat nach dem Vereins-Organigramm: Jeder Sitz ist die Schnittstelle der Mannschaft zu einem Bereich des (erweiterten) Vorstands */
+  AMT('Mannschaftsrat','Kapitän',{verein:'Vorstand (Präsident, stellv. Vorsitzender) · Männertrainer', ziel:'Stimme der Mannschaft und Bindeglied zu Trainer und Vorstand',
+    woche:'Ansprechpartner für Mannschaft und Trainer, Stimmung und Konflikte im Blick\nEinmal im Monat: Treffen des Mannschaftsrats leiten (ca. 30 Min.)',
+    spieltag:'Schiedsrichter begrüßen, Platzwahl\nSpielbericht mit dem Trainer prüfen',
+    veranst:'Mannschaft bei Ehrungen und Vereinsanlässen vertreten',
+    jahr:'Mannschaftssitzung zum Saisonstart und zur Halbserie\nAnliegen der Mannschaft in den Vorstand einbringen (1–2× pro Saison)\nEhrungen und Jubiläen beim Präsidenten vorschlagen',
+    aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 15 Min.'}),
+  AMT('Mannschaftsrat','Spielbetrieb',{verein:'Sportwart · Spielplan', ziel:'Jeder Spieltag und jedes Training ist rechtzeitig organisiert',
+    woche:'Zu- und Absagen für das nächste Spiel nachhalten\nSpielverlegungen und Spielplanänderungen an den Spielplan-Verantwortlichen melden\nTrainingszeiten und Platzbelegung mit dem Sportwart abstimmen',
+    spieltag:'Treffpunkt und Uhrzeit mitteilen\nDie eingeteilten Spieler an ihren Dienst erinnern\nFahrdienst für Auswärtsspiele anstoßen\nMit dem Materialwart prüfen: Trikots, Bälle, Erste-Hilfe-Tasche, Kabine',
+    jahr:'Mannschaftsmeldung und Spielberechtigungen mit dem Sportwart klären\nTestspiele und Hallenturniere mit Trainer und Sportwart anmelden\nTrainingslager und Auslandsspiel mit dem Sportwart vorbereiten',
+    aufwand:'wöchentlich ca. 30 Min. · Spieltag ca. 15 Min.'}),
+  AMT('Mannschaftsrat','Finanzen & Sponsoring',{verein:'Schatzmeister · Sponsoring', ziel:'Mannschaftsgeld transparent, Sponsoren der Mannschaft gut betreut',
+    woche:'Mannschaftskasse führen: Strafen, Einnahmen und Ausgaben buchen',
+    spieltag:'Strafen aus dem Spiel erfassen, z. B. Karten',
+    veranst:'Budget für Feiern und Mannschaftsabende festlegen und abrechnen\nTeilnehmerbeiträge, z. B. Trainingslager, mit dem Schatzmeister einsammeln',
+    jahr:'Kassenbericht zur Halbserie und zum Saisonende an Mannschaft und Schatzmeister\nSponsoren-Kontakte aus der Mannschaft an Sponsoring weitergeben, z. B. Trikot- oder Ballsponsor\nDank an Sponsoren organisieren, z. B. Mannschaftsfoto mit Sponsor',
+    aufwand:'wöchentlich ca. 15 Min. · Saisonende ca. 2 Std.'}),
+  AMT('Mannschaftsrat','Veranstaltungen & Medien',{verein:'Veranstaltungen · Öffentlichkeitsarbeit', ziel:'Die Mannschaft ist neben dem Platz ein Team und im Verein sichtbar',
+    woche:'Termine und Infos in Gruppenchat und App',
+    spieltag:'Fotos und kurzen Spielbericht für die Vereinskanäle sicherstellen (Amt Foto & Social Media)',
+    veranst:'Helfer der Mannschaft für Vereinsveranstaltungen stellen: Knutfest, Hexenbrennen, Jugendsporttag, Oktoberfest, Weihnachtsfeier\nMannschaftsabende planen: Termin, Ort und Budget (mit Finanzen)',
+    jahr:'Jahresplan mit den Veranstaltungsverantwortlichen des Vereins abstimmen\nSaisonabschluss und Weihnachtsfeier der Mannschaft organisieren',
+    aufwand:'pro Veranstaltung 2–4 Std.'}),
+  AMT('Mannschaftsrat','Mitglieder & Nachwuchs',{verein:'Mitgliedergewinnung · Jugendabteilungsleiter · Weiterbildung/Schulung', ziel:'Der Kader ist langfristig gesichert, neue Spieler sind schnell integriert',
+    woche:'Neue Spieler und Probetrainierende begrüßen und einbinden',
+    veranst:'Beim Jugendsporttag unterstützen: Männer als Vorbilder für den Nachwuchs',
+    jahr:'Übergang der A-Jugend zu den Männern mit dem Jugendabteilungsleiter planen, z. B. Probetrainings\nSpieler werben und Mitgliedsanträge mit der Mitgliedergewinnung abstimmen\nInteressierte für Trainer- und Schiedsrichterlehrgänge an Weiterbildung/Schulung melden\nEhemalige und passive Spieler ansprechen',
+    aufwand:'monatlich ca. 1 Std.'}),
+  AMT('Spieler-Amt','Vize-Kapitän',{ressort:'Kapitän', woche:'Bei Bedarf den Kapitän vertreten', aufwand:'bei Bedarf'}),
+  AMT('Spieler-Amt','Materialwart',{ressort:'Spielbetrieb', ziel:'Bälle, Trikots, Platz und Kabine sind spielbereit', woche:'Bälle prüfen: Bestand und Luftdruck\nRücklauf der Trikotwäsche kontrollieren', spieltag:'Sicherstellen, dass abgekreidet und aufgebaut ist (mit dem Platzwart)\nTrikotsatz, Spielbälle und Erste-Hilfe-Tasche bereit, Kabine in Ordnung', jahr:'Inventur von Bällen, Trikots und Material\nBedarf an neuem Material an den Sportwart melden', aufwand:'wöchentlich ca. 15 Min. · Spieltag ca. 15 Min.'}),
+  AMT('Spieler-Amt','Fahrdienst',{ressort:'Spielbetrieb', spieltag:'Fahrgemeinschaften zu jedem Auswärtsspiel organisieren', aufwand:'zu jedem Auswärtsspiel'}),
+  AMT('Spieler-Amt','Ballwart',{ressort:'Materialwart', woche:'Bälle zum Training mitbringen, Luftdruck prüfen', spieltag:'Spiel- und Aufwärmbälle mitbringen', aufwand:'wöchentlich + Spieltag'}),
+  AMT('Spieler-Amt','Wäschewart',{anzahl:2, ressort:'Materialwart', spieltag:'Trikotsatz nach dem Spiel waschen und zurückbringen (im Wechsel)', aufwand:'nach jedem Spiel, im Wechsel'}),
+  AMT('Spieler-Amt','Getränkewart',{ressort:'Finanzen & Sponsoring', spieltag:'Getränke für Kabine und Schiri einkaufen und auffüllen', aufwand:'zu jedem Heimspiel'}),
+  AMT('Spieler-Amt','Event-Team',{anzahl:3, ressort:'Veranstaltungen & Medien', veranst:'Feiern und Mannschaftsabende vorbereiten, durchführen und aufräumen', aufwand:'pro Veranstaltung'}),
+  AMT('Spieler-Amt','Foto & Social Media',{anzahl:2, ressort:'Veranstaltungen & Medien', spieltag:'Fotos und kurzer Spielbericht für die Kanäle des Vereins', aufwand:'zum Spieltag'}),
+  AMT('Spieler-Amt','Statistik & Anwesenheit',{ressort:'Co-Trainer', woche:'Trainingsbeteiligung erfassen', spieltag:'Tore und Einsätze erfassen', aufwand:'wöchentlich + Spieltag'}),
+];
+/* Umbenennungen der bisherigen Mannschaftsrats-Rollen auf die Organigramm-Struktur */
+const AEMTER_UMBENENNUNG = {'Spielorganisation':'Spielbetrieb', 'Kasse':'Finanzen & Sponsoring', 'Events & Medien':'Veranstaltungen & Medien', 'Material & Platz':'Materialwart'};
+function applyOrganigramm(list){
+  list = clone(list || []); let renamed = 0, updated = 0, added = 0;
+  list.forEach(a => { const n = AEMTER_UMBENENNUNG[a.name]; if(n){ a.name = n; renamed++; } if(AEMTER_UMBENENNUNG[a.ressort]) a.ressort = AEMTER_UMBENENNUNG[a.ressort]; });
+  AEMTER_VORLAGE.filter(t => t.gruppe === 'Mannschaftsrat' || ['Materialwart','Fahrdienst','Ballwart','Wäschewart','Getränkewart','Event-Team','Foto & Social Media'].includes(t.name)).forEach(t => {
+    const a = list.find(x => norm(x.name) === norm(t.name));
+    const texts = {gruppe:t.gruppe, verein:t.verein, ressort:t.ressort, ziel:t.ziel, woche:t.woche, spieltag:t.spieltag, veranst:t.veranst, jahr:t.jahr, aufwand:t.aufwand};
+    if(a){ Object.assign(a, texts); updated++; }
+    else if(t.gruppe === 'Mannschaftsrat' || t.name === 'Materialwart'){ list.push({...clone(t), id:uid()}); added++; }
+  });
+  return {list, renamed, updated, added};
+}
+const COLS = ['teams','players','contacts','events','att','posts'];
+const LS_KEY = 'sgso-teamplaner-v1';
+
+const S = {
+  mode:'loading', note:'', canEdit:false, attWrite:false, readOnlyHit:false,
+  auth:'loading', authMode:'login', authMsg:'', verifySent:0, verifyErr:'', verifyBusy:false, email:'', loginEmail:'', role:null, isStaff:false, isAdmin:false, myPlayers:[], roles:null, fin:'', trainerTeams:[], betreuerTeams:[], helferTeams:[], manageTeams:[],
+  club:{...DEFAULT_CLUB}, teams:{}, players:{}, contacts:{}, events:{}, att:{}, posts:{},
+  meId:null, view:'termine', sub:null,
+  f:{scope:'alle', team:'', typ:'', zeit:'kommend'}, cal:{an:false, ym:'', day:''}, vk:{rows:null, busy:false, err:''}, pf:{q:'', team:'', inaktiv:false},
+  sim:null, dev:{busy:'', msg:'', kontakt:false},
+  sheet:null, imp:{team:'', text:'', rows:[], busy:false}, pimp:{text:''},
+  stat:{team:'', days:60, typ:'training'},
+};
+let SAMPLE = null;
+const DL = { save: async ({filename, data}) => downloadFile(filename, data) };
+function downloadFile(name, text, mime){
+  const blob = new Blob([text], {type: mime || (name.endsWith('.ics') ? 'text/calendar;charset=utf-8' : 'text/csv;charset=utf-8')});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+const LSP = IS_DEV ? 'dev-' : '';   // Geräte-Einstellungen je Umgebung getrennt
+function lsDel(k){ try { localStorage.removeItem(LSP + k); } catch(e){} }
+function lsGet(k){ try { return localStorage.getItem(LSP + k); } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(LSP + k, v); } catch(e){} }
+function saveLocal(){ if(S.mode !== 'local') return; const o = {club:S.club}; COLS.forEach(c => o[c] = S[c]); lsSet(LS_KEY, JSON.stringify(o)); }
+
+/* ---------- helpers ---------- */
+/* Gruppe = Mannschaft oder Vereinsbereich (Veranstaltungen, Rahmentermine) */
+function groupOf(id){ return S.teams[id] || CLUB_GROUPS[id]; }
+function groupList(){ return teamList().concat(Object.entries(CLUB_GROUPS).filter(([id]) => id === 'verein' || S.isStaff).map(([id,g]) => ({id, ...g}))); }
+function teamList(){ return Object.entries(S.teams).map(([id,t]) => ({id, ...t})).sort((a,b) => (a.order||99)-(b.order||99) || String(a.name).localeCompare(b.name)); }
+/* Rechte: Admin global, alle anderen Rollen je Mannschaft */
+const TEAM_ROLES = [['trainer','Trainer'],['betreuer','Betreuer'],['helfer','Helfer']];
+function canManage(teams){ return S.isAdmin || (teams||[]).some(t => S.manageTeams.includes(t)); }   // Trainer oder Betreuer einer der Mannschaften
+function canManageAll(teams){ return S.isAdmin || ((teams||[]).length > 0 && (teams||[]).every(t => S.manageTeams.includes(t))); }
+function canTrain(t){ return S.isAdmin || S.trainerTeams.includes(t); }                              // Trainer der Mannschaft
+function myTeamRole(t){ return S.trainerTeams.includes(t) ? 'Trainer' : S.betreuerTeams.includes(t) ? 'Betreuer' : S.helferTeams.includes(t) ? 'Helfer' : ''; }
+function roleLabel(){
+  if(S.isAdmin) return 'Admin';
+  const parts = teamList().map(t => { const r = myTeamRole(t.id); return r ? r + ' ' + (t.kurz || t.name) : ''; }).filter(Boolean);
+  if(S.fin) parts.unshift(finName(S.fin));
+  if(parts.length) return parts.join(', ');
+  return 'Spieler/Eltern';
+}
+const FIN_ROLES = [['schreiben','Schatzmeister'],['lesen','Kassenprüfer']];   // vereinsweit, unabhängig von Mannschaften
+function finName(k){ return (FIN_ROLES.find(x => x[0] === k) || ['', ''])[1]; }
+function canFin(){ return S.isAdmin || !!finName(S.fin); }
+function lockedTeams(teams){ return (teams||[]).filter(t => !canManage([t])); }
+function tchip(id){ const t = groupOf(id); if(!t) return ''; return `<span class="tchip" style="--tc:${esc(t.farbe||'#888')}">${esc(t.kurz||t.name)}</span>`; }
+function pName(p){ return p ? (p.vorname+' '+p.name).trim() : 'Unbekannt'; }
+function me(){ return S.meId ? S.players[S.meId] : null; }
+function evTeams(e){ return Array.isArray(e.teams) ? e.teams : []; }
+function relevantFor(e, p){ return p && (p.teams||[]).some(t => evTeams(e).includes(t)); }
+function forMe(e, p){ return relevantFor(e, p) || (p && evTeams(e).includes('verein')); }   // Veranstaltungen gehen alle an
+function eventPlayers(e){
+  return Object.entries(S.players).filter(([,p]) => p.status !== 'inaktiv' && (p.teams||[]).some(t => evTeams(e).includes(t)))
+    .map(([id,p]) => ({id, ...p})).sort((a,b) => (STAFF.includes(a.rolle)?1:0)-(STAFF.includes(b.rolle)?1:0) || a.name.localeCompare(b.name) || a.vorname.localeCompare(b.vorname));
+}
+function attOf(eid){ return (S.att[eid] && S.att[eid].a) || {}; }
+function counts(e){ const a = attOf(e.id); const ps = eventPlayers(e).filter(p => !STAFF.includes(p.rolle)); const c = {y:0,n:0,m:0,o:0}; ps.forEach(p => { const s = a[p.id]?.s; if(s==='y'||s==='n'||s==='m') c[s]++; else c.o++; }); return c; }
+function evTitle(e){
+  if(e.typ === 'spiel') return (e.heim ? 'vs. ' : 'bei ') + (e.gegner || 'Gegner offen');
+  if(e.typ === 'training') return e.titel || 'Training';
+  return e.titel || 'Termin';
+}
+function typLabel(e){ return e.typ === 'spiel' ? 'Spiel · ' + (e.heim ? 'Heim' : 'Auswärts') : e.typ === 'training' ? 'Training' : 'Termin'; }
+function fmtRem(ts){ if(!ts) return ''; const [d,t] = ts.split('T'); const x = parseD(d); return WD[x.getDay()]+', '+x.getDate()+'.'+(x.getMonth()+1)+'. '+(t||'')+' Uhr'; }
+function remInfo(e){
+  if(e.remOff) return 'keine Erinnerung';
+  if(e.status === 'abgesagt') return 'keine (abgesagt)';
+  const r = effectiveRem(e, S.club); if(!r) return 'keine';
+  return fmtRem(r) + (e.remManual ? ' · individuell' : ' · automatisch') + (e.remSent && e.remSent === r ? ' · versendet' : (r < berlinNowStr() ? (r > addMinutesStr(berlinNowStr(), -360) ? ' · wird gleich versendet' : ' · nicht versendet') : ''));
+}
+function longDate(ds){ const d = parseD(ds); return WDL[d.getDay()]+', '+d.getDate()+'. '+MON[d.getMonth()]+' '+d.getFullYear(); }
+function firstTeamColor(ids){ const t = groupOf((ids||[])[0]); return t ? t.farbe : '#888'; }
+function nextBirthday(geb){ if(!geb) return null; const b = parseD(geb), now = new Date(); now.setHours(0,0,0,0); let n = new Date(now.getFullYear(), b.getMonth(), b.getDate()); if(n < now) n = new Date(now.getFullYear()+1, b.getMonth(), b.getDate()); return {date:n, days:Math.round((n-now)/864e5), age:n.getFullYear()-b.getFullYear()}; }
+function mapsLink(ort){ return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ort); }
+
+let toastT = null;
+function toast(msg){ $('#toastRoot').innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => $('#toastRoot').innerHTML = '', 3200); }
+function errMsg(e){
+  const c = e && e.code;
+  if(c === 'permission-denied' || c === 'invalid_argument'){ S.readOnlyHit = true; return 'Speichern nicht erlaubt: Dafür brauchst du Bearbeitungsrechte. Bitte an den Trainer wenden.'; }
+  if(c === 'quota_exceeded') return 'Speicher voll: Bitte alte Termine löschen.';
+  if(c === 'unavailable') return 'Keine Verbindung. Änderung wird gespeichert, sobald du wieder online bist.';
+  if(c === 'resource-exhausted' || c === 'rate_limited') return 'Zu viele Änderungen auf einmal. Kurz warten und erneut versuchen.';
+  return 'Speichern fehlgeschlagen. Bitte erneut versuchen.';
+}
+async function retry(fn){ try { return await fn(); } catch(e){ if(e && e.code === 'unavailable'){ await new Promise(r => setTimeout(r, 400 + Math.random()*600)); return await fn(); } throw e; } }
+
+/* ---------- writes (Firestore) ---------- */
+async function put(col, id, data){
+  data = clone(data);
+  if(col === 'events'){ if(!data.remManual || !data.rem) { data.remManual = false; data.rem = defaultRem(data, S.club); } }
+  await setDoc(doc(fs, col, id), data);
+  S[col] = {...S[col], [id]: data};
+  if(col === 'events' && S.att[id]){ setDoc(doc(fs, 'att', id), {datum: data.datum || '', teams: evTeams(data)}, {merge:true}).catch(() => {}); }
+  scheduleRender();
+}
+async function del(col, id){
+  await deleteDoc(doc(fs, col, id));
+  const o = {...S[col]}; delete o[id]; S[col] = o;
+  scheduleRender();
+}
+async function putClub(data){
+  data = clone(data);
+  await setDoc(doc(fs, 'config', 'club'), data);
+  S.club = {...DEFAULT_CLUB, ...data}; scheduleRender();
+  setDoc(doc(fs, 'config', 'remBackfill'), {date:''}).catch(() => {});
+}
+async function setAtt(eid, pid, val){
+  const v = {s: val.s || '', r: val.r || '', at: Date.now()};
+  const prev = S.att[eid]; const e = S.events[eid] || {};
+  S.att = {...S.att, [eid]: {...(prev || {}), a: {...((prev && prev.a) || {}), [pid]: v}}};
+  scheduleRender(); renderSheet();
+  try { await setDoc(doc(fs, 'att', eid), {a: {[pid]: v}, datum: e.datum || '', teams: evTeams(e)}, {merge:true}); }
+  catch(err){ const o = {...S.att}; if(prev) o[eid] = prev; else delete o[eid]; S.att = o; toast(errMsg(err)); scheduleRender(); renderSheet(); }
+}
+async function syncLogins(pid, oldList, newList){
+  const add = newList.filter(m => !oldList.includes(m)), rem = oldList.filter(m => !newList.includes(m));
+  for(const m of add) await setDoc(doc(fs, 'logins', m), {playerIds: arrayUnion(pid)}, {merge:true});
+  for(const m of rem){
+    const ref = doc(fs, 'logins', m); const snap = await getDoc(ref);
+    const rest = snap.exists() ? (snap.data().playerIds || []).filter(x => x !== pid) : [];
+    if(rest.length) await setDoc(ref, {playerIds: rest}); else await deleteDoc(ref);
+  }
+}
+function parseMails(str){ return [...new Set(String(str||'').split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(x)))]; }
+async function batch(items, fn, onProg){
+  let done = 0; const size = 4;
+  for(let i = 0; i < items.length; i += size){
+    await Promise.all(items.slice(i, i+size).map(fn));
+    done = Math.min(items.length, i+size); onProg && onProg(done, items.length);
+  }
+}
+
+/* ---------- Finanzen: eigenes Modul, wird erst bei Bedarf geladen ---------- */
+let FIN = null, finErr = '';
+/* Belege liegen in Teilen unter 1 MB in Firestore (findocs/{id}/teile/{n}), weil Firebase Storage im Spark-Tarif nicht verfügbar ist. */
+const finStore = {
+  start(cb, onErr){
+    const ab = new Date().getFullYear() - 5, hör = (q, c) => unsubs.push(onSnapshot(q, snap => { const o = {}; snap.forEach(d => o[d.id] = d.data()); cb(c, o); }, e => { console.error(c, e); onErr(e); }));
+    hör(query(collection(fs, 'finbook'), where('jahr', '>=', ab)), 'finbook');
+    hör(query(collection(fs, 'findocs'), where('jahr', '>=', ab)), 'findocs');
+    hör(collection(fs, 'finyears'), 'finyears'); hör(collection(fs, 'finconf'), 'finconf');
+  },
+  _log(b, info, alt){ b.set(doc(collection(fs, 'finlog')), {at:Date.now(), by:S.email, info, alt: alt ? JSON.stringify(alt) : ''}); },
+  async put(col, id, data, info, alt){ const b = writeBatch(fs); b.set(doc(fs, col, id), {...clone(data), at:Date.now(), by:S.email}); this._log(b, info, alt); await b.commit(); },
+  async del(col, id, info, alt){ const b = writeBatch(fs); b.delete(doc(fs, col, id)); this._log(b, info, alt); await b.commit(); },
+  async putFile(id, meta, bytes, size){
+    for(let i = 0; i * size < bytes.length; i++) await setDoc(doc(fs, 'findocs', id, 'teile', String(i)), {b: Bytes.fromUint8Array(bytes.slice(i * size, (i + 1) * size))});
+    await this.put('findocs', id, meta, 'Dokument hochgeladen: ' + meta.titel);
+  },
+  async getFile(id, n){
+    const teile = []; for(let i = 0; i < n; i++){ const d = await getDoc(doc(fs, 'findocs', id, 'teile', String(i))); if(!d.exists()) throw new Error('Beleg unvollständig'); teile.push(d.data().b.toUint8Array()); }
+    const out = new Uint8Array(teile.reduce((a, t) => a + t.length, 0)); let p = 0; teile.forEach(t => { out.set(t, p); p += t.length; }); return out;
+  },
+  async delFile(id, n, info, alt){ const b = writeBatch(fs); for(let i = 0; i < n; i++) b.delete(doc(fs, 'findocs', id, 'teile', String(i))); b.delete(doc(fs, 'findocs', id)); this._log(b, info, alt); await b.commit(); },
+  async log(n){ const o = []; (await getDocs(query(collection(fs, 'finlog'), orderBy('at', 'desc'), limit(n)))).forEach(d => o.push(d.data())); return o; },
+};
+async function loadFin(){
+  if(FIN || !canFin()) return; finErr = '';
+  try { const m = await import('./finanzen.js'); if(FIN) return;
+    FIN = m.createFinance({esc, uid, toast, errMsg, open: (t, x) => openSheet('fin', t, x), close: closeSheet, confirm: askConfirm, copy: copyText, save: downloadFile, render: scheduleRender, store: finStore,
+      rights: () => ({write: S.isAdmin || S.fin === 'schreiben', admin: S.isAdmin})});
+  } catch(e){ console.error(e); finErr = 'Finanzbereich konnte nicht geladen werden. Verbindung prüfen und Seite neu laden.'; }
+  scheduleRender();
+}
+
+/* ---------- render core ---------- */
+let rq = false;
+function scheduleRender(){ if(rq) return; rq = true; requestAnimationFrame(() => { rq = false; render(); }); }
+function render(){
+  const ae = document.activeElement; const fid = ae && ae.id; let sel = null;
+  try { if(fid && ae.selectionStart != null) sel = [ae.selectionStart, ae.selectionEnd]; } catch(e){}
+  const main = $('#main');
+  $('#clubName').innerHTML = esc((S.club.name || 'Verein') + ' Teamplaner') + `<span class="env ${ENV.id}">${ENV.name}</span>`;
+  $('#crest').textContent = String(S.club.name || 'SG').replace(/[^A-Za-zÄÖÜ]/g,'').slice(0,4).toUpperCase() || 'SG';
+  const authed = S.auth === 'in';
+  $('#tabs').hidden = !authed; $('#meBtn').hidden = !authed;
+  $('#modeLine').textContent = authed ? roleLabel() + ' · ' + S.email : 'Bitte anmelden';
+  if(!authed){
+    main.innerHTML = `<div class="wrap" style="max-width:480px;padding-top:24px">${viewAuth()}</div>`;
+    if(fid){ const el = document.getElementById(fid); if(el){ el.focus({preventScroll:true}); if(sel) try { el.setSelectionRange(sel[0], sel[1]); } catch(e){} } }
+    return;
+  }
+  const m = me(); $('#meBtn').textContent = m ? pName(m) : 'Wer bist du?';
+  document.querySelectorAll('[data-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.nav === S.view ? 'page' : 'false'));
+  let html = '';
+  if(S.mode === 'loading') html = `<div class="empty"><b>Lädt…</b>Daten werden geholt.</div>`;
+  else if(S.view === 'termine') html = viewTermine();
+  else if(S.view === 'spieler') html = viewSpieler();
+  else if(S.view === 'teams') html = viewTeams();
+  else html = viewMehr();
+  const top = S.note ? `<div class="banner">${esc(S.note)}</div>` : '';
+  main.innerHTML = `<div class="wrap">${top}${html}</div>`;
+  if(fid){ const el = document.getElementById(fid); if(el && el !== document.activeElement){ el.focus({preventScroll:true}); if(sel) try { el.setSelectionRange(sel[0], sel[1]); } catch(e){} } }
+}
+
+/* ---------- Termine ---------- */
+const kurzD = ds => { const [y,m,d] = ds.split('-'); return d+'.'+m+'.'; };
+function filteredEvents(alleZeiten){
+  const t = todayStr(); const m = me();
+  return Object.entries(S.events).map(([id,e]) => ({id, ...e})).filter(e => {
+    if(!alleZeiten && (S.f.zeit === 'kommend' ? lastDay(e) < t : lastDay(e) >= t)) return false;
+    if(S.f.scope === 'meine' && !(m && forMe(e, m))) return false;
+    if(S.f.team && !evTeams(e).includes(S.f.team)) return false;
+    if(S.f.typ && e.typ !== S.f.typ) return false;
+    return true;
+  }).sort((a,b) => alleZeiten || S.f.zeit === 'kommend' ? (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')) : (b.datum+(b.zeit||'')).localeCompare(a.datum+(a.zeit||'')));
+}
+function evCard(e){
+  const d = parseD(e.datum); const m = me();
+  let side = '';
+  if(e.status === 'abgesagt') side = `<span class="pill p-cancel">Abgesagt</span>`;
+  else if(m && relevantFor(e, m)){
+    const s = attOf(e.id)[S.meId]?.s;
+    side = s === 'y' ? `<span class="pill p-y">Zugesagt</span>` : s === 'n' ? `<span class="pill p-n">Abgesagt</span>` : s === 'm' ? `<span class="pill p-m">Unsicher</span>` : `<span class="pill p-o">Offen</span>`;
+  }
+  const club = isClubEvent(e); if(!side && e.vorschlag) side = `<span class="pill p-m">Vorschlag</span>`;
+  const c = counts(e);
+  const cnt = club ? '' : `<span class="muted"><span style="color:var(--ok)">✓ ${c.y}</span> · <span style="color:var(--no)">✗ ${c.n}</span>${c.m ? ` · <span style="color:var(--maybe)">? ${c.m}</span>` : ''}</span>`;
+  const meta = [e.zeit ? e.zeit + (e.ende ? '–'+e.ende : '') + ' Uhr' : lastDay(e) > e.datum ? 'bis '+kurzD(e.bis) : club ? '' : 'Zeit offen', e.treff ? 'Treff '+e.treff : '', e.ort].filter(Boolean).map(esc).join(' · ');
+  return `<button type="button" class="ev ${e.status==='abgesagt'?'cancel':''}" data-act="ev" data-id="${esc(e.id)}" style="--tc:${esc(firstTeamColor(evTeams(e)))}">
+    <div class="ev-date"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b><span>${MONS[d.getMonth()]}</span></div>
+    <div style="min-width:0"><div class="row" style="gap:5px"><span class="pill p-${esc(e.typ)}">${esc(typLabel(e))}</span>${evTeams(e).map(tchip).join('')}</div>
+      <div class="ev-title">${esc(evTitle(e))}${e.ergebnis ? ` <span class="muted">${esc(e.ergebnis)}</span>` : ''}</div>
+      <div class="ev-meta">${meta}${e.wettbewerb ? '<br>'+esc(e.wettbewerb) : ''}</div></div>
+    <div class="ev-side">${side}${cnt}</div></button>`;
+}
+function viewTermine(){
+  const m = me(); const evs = filteredEvents();
+  let h = '';
+  // Hinweise oben: Geburtstage heute, neue Pinnwand
+  const bdays = Object.values(S.players).filter(p => { const n = nextBirthday(p.geb); return n && n.days === 0; });
+  if(bdays.length) h += `<div class="banner info"><b>Heute Geburtstag:</b> ${bdays.map(p => esc(pName(p))+' ('+nextBirthday(p.geb).age+')').join(', ')}</div>`;
+  const recent = Object.entries(S.posts).map(([id,p]) => ({id,...p})).filter(p => p.at > Date.now()-7*864e5 && (!p.teams || !p.teams.length || !m || (m.teams||[]).some(t => p.teams.includes(t)))).sort((a,b) => b.at-a.at)[0];
+  h += pushCard(true);
+  if(recent) h += `<button type="button" class="card pad" data-act="sub" data-sub="pinnwand" style="text-align:left;cursor:pointer"><div class="lbl">Pinnwand</div><div style="margin-top:2px">${esc(recent.text.length > 160 ? recent.text.slice(0,160)+'…' : recent.text)}</div></button>`;
+  h += `<div class="row between"><div class="seg" role="group" aria-label="Darstellung">
+      <button type="button" data-act="calan" data-v="" aria-pressed="${!S.cal.an}">Liste</button>
+      <button type="button" data-act="calan" data-v="1" aria-pressed="${S.cal.an}">Kalender</button></div>
+    <div class="seg" role="group" aria-label="Ansicht">
+      <button type="button" data-act="scope" data-v="meine" aria-pressed="${S.f.scope==='meine'}">Meine</button>
+      <button type="button" data-act="scope" data-v="alle" aria-pressed="${S.f.scope==='alle'}">Alle</button></div>
+    <div class="seg" role="group" aria-label="Zeitraum" ${S.cal.an ? 'hidden' : ''}>
+      <button type="button" data-act="zeit" data-v="kommend" aria-pressed="${S.f.zeit==='kommend'}">Kommend</button>
+      <button type="button" data-act="zeit" data-v="vergangen" aria-pressed="${S.f.zeit==='vergangen'}">Vergangen</button></div></div>`;
+  h += `<div class="chips"><button type="button" class="chip" data-act="fteam" data-v="" aria-pressed="${!S.f.team}">Alle Gruppen</button>${groupList().map(t => `<button type="button" class="chip" data-act="fteam" data-v="${esc(t.id)}" aria-pressed="${S.f.team===t.id}"><span class="gdot" style="--tc:${esc(t.farbe||'#888')}"></span>${esc(t.name)}</button>`).join('')}</div>`;
+  h += `<div class="chips">${[['','Alle Arten'],['spiel','Spiele'],['training','Training'],['event','Sonstige']].map(([v,l]) => `<button type="button" class="chip" data-act="ftyp" data-v="${v}" aria-pressed="${S.f.typ===v}">${l}</button>`).join('')}</div>`;
+  if(S.f.scope === 'meine' && !m){
+    h += `<div class="card empty"><b>Wer bist du?</b>Wähle deinen Namen, dann siehst du nur die Termine deiner Mannschaften.<div style="margin-top:12px"><button type="button" class="btn primary" data-act="whoami">Namen wählen</button></div></div>`;
+  } else if(S.cal.an){
+    h += viewKalender();
+  } else if(!evs.length){
+    h += `<div class="card empty"><b>Keine Termine</b>${S.canEdit ? 'Lege Termine an, erzeuge Trainingsserien oder importiere den Spielplan von fussball.de.' : 'Für diese Auswahl ist nichts geplant.'}${S.canEdit ? `<div class="row" style="justify-content:center;margin-top:12px"><button type="button" class="btn primary" data-act="evnew">Termin anlegen</button><button type="button" class="btn" data-act="sub" data-sub="import">fussball.de-Import</button></div>` : ''}</div>`;
+  } else {
+    let lastM = '';
+    h += `<div class="list">`;
+    evs.slice(0, 200).forEach(e => {
+      const d = parseD(e.datum); const mk = MON[d.getMonth()]+' '+d.getFullYear();
+      if(mk !== lastM){ h += `<div class="month">${mk}</div>`; lastM = mk; }
+      h += evCard(e);
+    });
+    h += `</div>`;
+    if(evs.length > 200) h += `<div class="muted small">Es werden die ersten 200 von ${evs.length} Terminen gezeigt. Filter eingrenzen.</div>`;
+  }
+  if(S.canEdit) h += `<button type="button" class="btn primary fab" data-act="evnew">+ Termin</button>`;
+  return h;
+}
+
+/* ---------- Kalender (Monatsansicht) ---------- */
+function viewKalender(){
+  const C = S.cal, t0 = todayStr(); if(!C.ym) C.ym = t0.slice(0,7);
+  const all = filteredEvents(true), evs = all.filter(e => inMonth(e, C.ym)); const [y,m] = C.ym.split('-').map(Number);
+  // Zeiträume ab 4 Tagen (z. B. Ferien) als Strich am Tagesrand, damit sie einzelne Termine nicht verdecken
+  const lang = e => lastDay(e) >= addDays(e.datum, 3), rang = {spiel:0, event:1, training:2};
+  let h = `<div class="card cal"><div class="cal-h"><button type="button" class="btn small" data-act="calm" data-v="-1" aria-label="Vorheriger Monat">‹</button><h2 aria-live="polite" style="text-align:center">${MON[m-1]} ${y}</h2><button type="button" class="btn small" data-act="calm" data-v="1" aria-label="Nächster Monat">›</button><button type="button" class="btn small" data-act="calm" data-v="0">Heute</button></div>
+    <div class="cal-g">${[1,2,3,4,5,6,0].map(d => `<div class="cal-w" aria-hidden="true">${WD[d]}</div>`).join('')}${monthGrid(C.ym).map((ds,i) => {
+      const tag = all.filter(e => onDay(e, ds)), kurz = tag.filter(e => !lang(e)).sort((a,b) => rang[a.typ]-rang[b.typ] || (a.zeit||'').localeCompare(b.zeit||'')), l = tag.find(lang), max = kurz.length > 4 ? 3 : 4;
+      return `<button type="button" class="cal-d${ds.slice(0,7) !== C.ym ? ' out' : ''}${i%7 > 4 ? ' we' : ''}${ds === t0 ? ' today' : ''}" data-act="cald" data-v="${ds}" aria-pressed="${C.day === ds}" aria-label="${esc(longDate(ds))}, ${tag.length === 1 ? '1 Termin' : tag.length+' Termine'}"><span class="cal-n">${+ds.slice(8)}</span><span class="cal-m">${kurz.slice(0,max).map(e => `<span class="cal-e${e.vorschlag ? ' vs' : ''}${e.status === 'abgesagt' ? ' ab' : ''}" style="--tc:${esc(firstTeamColor(evTeams(e)))}">${esc((e.zeit ? e.zeit+' ' : '')+(isClubEvent(e) ? '' : evTeams(e).map(x => groupOf(x)?.kurz || '').join('/')+' ')+evTitle(e))}</span>`).join('')}${kurz.length > max ? `<span class="cal-x">+${kurz.length-max}</span>` : ''}</span>${l ? `<span class="cal-s" style="--tc:${esc(firstTeamColor(evTeams(l)))}"></span>` : ''}</button>`; }).join('')}</div></div>`;
+  const list = C.day ? all.filter(e => onDay(e, C.day)) : evs;
+  h += `<div class="row between"><div class="month">${C.day ? esc(longDate(C.day)) : 'Alle Termine im '+MON[m-1]}</div>${C.day ? `<button type="button" class="btn small" data-act="cald" data-v="${esc(C.day)}">Ganzer Monat</button>` : ''}</div>`;
+  h += list.length ? `<div class="list">${list.map(evCard).join('')}</div>` : `<div class="card empty">${C.day ? 'An diesem Tag ist nichts geplant.' : 'In diesem Monat ist für diese Auswahl nichts geplant.'}</div>`;
+  if(all.some(e => e.vorschlag)) h += `<div class="small muted">Leerer Kreis = Vorschlag, noch nicht bestätigt.</div>`;
+  return h;
+}
+
+/* ---------- Dev-Umgebung: Daten und Rollen zum Testen ---------- */
+const KOPIE = ['teams','players','events','att','posts'];
+function viewUmgebung(){
+  const D = S.dev, n = c => Object.keys(S[c]).length, tests = Object.keys(S.players).filter(istTest).length, sim = S.sim || {};
+  const wert = sim.rolle && sim.rolle !== 'admin' ? sim.rolle+':'+sim.team : 'admin';
+  const opt = (r, l) => `<optgroup label="${l}">${teamList().map(t => `<option value="${r}:${esc(t.id)}" ${wert === r+':'+t.id ? 'selected' : ''}>${l} · ${esc(t.name)}</option>`).join('')}</optgroup>`;
+  return back + `<h2 style="font-size:24px">Dev-Umgebung</h2>
+    <div class="small muted">Hier kannst du alles ausprobieren. Änderungen bleiben in Dev, QA wird nie verändert. Mitteilungen werden nicht verschickt.</div>
+    ${D.msg ? `<div class="banner info" role="status">${esc(D.msg)}</div>` : ''}
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Stand in Dev</b><span class="small muted">${n('teams')} Mannschaften · ${n('players')} Spieler (davon ${tests} Testspieler) · ${n('events')} Termine</span></div>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Daten aus QA holen</b><span class="small muted">Ersetzt Mannschaften, Spieler, Termine, Zusagen und Pinnwand in Dev durch den aktuellen QA-Stand. Finanzdaten und Zugänge werden nicht kopiert.</span>
+      <div class="checks"><label><input type="checkbox" id="devKontakt" ${D.kontakt ? 'checked' : ''}>Auch Telefon, E-Mail und Elternkontakte</label></div>
+      <button type="button" class="btn primary" data-act="devkopie" ${D.busy ? 'disabled' : ''}>${D.busy === 'kopie' ? 'Kopiert…' : 'Daten aus QA holen'}</button></div>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Testdaten</b><span class="small muted">Legt je Mannschaft 11 erfundene Spieler, einen Trainer, 4 Trainings und 2 Spiele mit Zu- und Absagen an. Löschen entfernt nur diese Testdaten.</span>
+      <div class="row"><button type="button" class="btn primary" data-act="devtest" ${D.busy || !n('teams') ? 'disabled' : ''}>${D.busy === 'test' ? 'Erzeugt…' : 'Testdaten erzeugen'}</button><button type="button" class="btn danger" data-act="devtestweg" ${D.busy || !tests ? 'disabled' : ''}>Testdaten löschen</button></div>${n('teams') ? '' : '<span class="small muted">Zuerst Daten aus QA holen.</span>'}</div>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ansicht als</b><span class="small muted">Zeigt die App so, wie diese Rolle sie sieht. Ob die Rechte auch in der Datenbank greifen, prüfst du in QA mit einem echten Zugang.</span>
+      <select id="devSim" class="search" aria-label="Ansicht als Rolle"><option value="admin">Admin</option>${opt('trainer','Trainer')}${opt('betreuer','Betreuer')}${opt('helfer','Helfer')}${opt('spieler','Spieler')}</select></div>`;
+}
+async function schreibe(ops){   // [Art, Sammlung, Kennung, Daten] in Paketen, Firestore erlaubt 500 je Paket
+  for(let i = 0; i < ops.length; i += 400){ const b = writeBatch(fs); ops.slice(i, i+400).forEach(([art, col, id, d]) => art === 'weg' ? b.delete(doc(fs, col, id)) : b.set(doc(fs, col, id), d)); await b.commit(); }
+}
+async function devLauf(name, fn){
+  if(!IS_DEV || S.dev.busy) return;
+  S.dev.busy = name; S.dev.msg = ''; render();
+  try { S.dev.msg = await fn(); } catch(e){ console.error(e); S.dev.msg = e && e.code === 'permission-denied' ? 'Nicht erlaubt: Bitte zuerst die neuen Firestore-Regeln in Firebase veröffentlichen.' : 'Hat nicht geklappt. ' + errMsg(e); }
+  S.dev.busy = ''; render();
+}
+async function devKopie(){
+  const cols = KOPIE.concat(S.dev.kontakt ? ['contacts'] : []), neu = [], zahl = {};
+  for(const c of cols){ const q = await getDocs(fsCollection(fs, c)); zahl[c] = 0; q.forEach(d => { neu.push(['set', c, d.id, d.data()]); zahl[c]++; }); }
+  const club = await getDoc(fsDoc(fs, 'config', 'club')); if(club.exists()) neu.push(['set', 'config', 'club', club.data()]);
+  const neuId = new Set(neu.map(x => x[1]+'/'+x[2])), weg = [];
+  for(const c of [...KOPIE, 'contacts']) (await getDocs(collection(fs, c))).forEach(d => { if(!neuId.has(c+'/'+d.id)) weg.push(['weg', c, d.id]); });
+  await schreibe(weg); await schreibe(neu);
+  return `Übernommen: ${zahl.teams} Mannschaften, ${zahl.players} Spieler, ${zahl.events} Termine.`;
+}
+
+/* ---------- Vereinskalender übernehmen (nur Admin) ---------- */
+function viewVkal(){
+  const V = S.vk;
+  let h = back + `<h2 style="font-size:24px">Vereinskalender übernehmen</h2>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><span>Lade die Tabelle „Vereinskalender“ als CSV-Datei. Du siehst zuerst eine Vorschau, gespeichert wird erst danach. Du kannst die Datei später erneut laden: Dann werden nur neue und geänderte Termine übernommen.</span>
+    <span class="small muted">Spalten: Datum, Uhrzeit, Termin, Gruppe, Ort, Status, Zuständig, Hinweis. Die Datei bleibt auf deinem Gerät, nur die Termine kommen in die App.</span>
+    <div><label class="btn primary" for="vkFile">CSV-Datei wählen</label><input id="vkFile" type="file" accept=".csv,.txt,text/csv,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></div>${V.err ? `<div class="banner">${esc(V.err)}</div>` : ''}</div>`;
+  if(V.rows){
+    const on = V.rows.filter(r => r.on), neu = [...new Set(on.filter(r => r.neuesTeam).map(r => r.team))], z = s => V.rows.filter(r => r.state === s).length;
+    const fehlt = Object.keys(DEFAULT_TEAMS).filter(t => !neu.includes(t) && !findGroup(DEFAULT_TEAMS[t].name, S.teams));
+    const info = [[z('neu'),'neu'],[z('geändert'),'geändert'],[z('vorhanden'),'schon vorhanden'],[z('ohne Datum'),'ohne Datum'],[z('Gruppe unbekannt'),'Gruppe unbekannt']].filter(x => x[0]).map(x => x[0]+' '+x[1]).join(' · ');
+    h += `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div><b>${V.rows.length} Termine gelesen</b><div class="small muted">${esc(info)}</div></div>
+      ${on.some(r => r.state === 'geändert') ? `<div class="banner">Bei geänderten Terminen gilt die Tabelle: Datum, Uhrzeit und Ort in der App werden überschrieben.</div>` : ''}
+      ${neu.length ? `<div class="banner info">Diese Mannschaften werden mit angelegt: <b>${neu.map(t => esc(DEFAULT_TEAMS[t].name)).join(', ')}</b></div>` : ''}
+      ${fehlt.length ? `<div class="checks"><label><input type="checkbox" id="vkMehr" ${V.mehr ? 'checked' : ''}>Auch anlegen: ${fehlt.map(t => esc(DEFAULT_TEAMS[t].name)).join(', ')}</label></div>` : ''}
+      <button type="button" class="btn primary" data-act="vkdo" ${V.busy || !on.length ? 'disabled' : ''}>${V.busy ? 'Speichert…' : on.length ? (on.length === 1 ? '1 Termin' : on.length+' Termine')+' übernehmen' : 'Nichts zu übernehmen'}</button></div>`;
+    const gr = [...new Set(V.rows.map(r => r.gruppe))];
+    h += gr.map(g => { const rs = V.rows.map((r,i) => ({r,i})).filter(x => x.r.gruppe === g); return `<div class="card pad"><b>${esc(g || 'Ohne Gruppe')}</b> <span class="small muted">${rs.filter(x => x.r.on).length} von ${rs.length} ausgewählt</span>${rs.map(({r,i}) => { const kann = ['neu','geändert'].includes(r.state); return `<label class="att" style="grid-template-columns:auto 1fr auto;cursor:${kann ? 'pointer' : 'default'}"><input type="checkbox" id="vk-${i}" data-vk="${i}" ${r.on ? 'checked' : ''} ${kann && !V.busy ? '' : 'disabled'} style="width:20px;height:20px;accent-color:var(--accent)"><span style="min-width:0"><span>${esc(r.titel)}</span><span class="small muted" style="display:block">${esc([r.datum ? WD[parseD(r.datum).getDay()]+' '+r.datum.split('-').reverse().join('.') : 'Datum offen', r.bis ? 'bis '+kurzD(r.bis) : '', r.zeit, r.ort].filter(Boolean).join(' · '))}</span></span><span class="pill ${r.state === 'neu' ? 'p-y' : r.state === 'geändert' ? 'p-m' : 'p-o'}">${esc(r.state)}</span></label>`; }).join('')}</div>`; }).join('');
+  }
+  return h;
+}
+async function doVkal(){
+  const V = S.vk; if(!S.isAdmin || V.busy || !V.rows) return;
+  const wahl = V.rows.map(r => r.on);
+  // Bestand kann sich seit dem Einlesen geändert haben, darum vor dem Speichern neu abgleichen
+  const rows = classifyKalender(V.rows, S.events, S.teams, DEFAULT_TEAMS).filter((r,i) => wahl[i] && r.on);
+  if(!rows.length){ toast('Nichts zu übernehmen.'); return; }
+  V.busy = true; render();
+  try {
+    const mehr = V.mehr ? Object.keys(DEFAULT_TEAMS).filter(t => !findGroup(DEFAULT_TEAMS[t].name, S.teams)) : [];
+    for(const t of new Set(rows.filter(r => r.neuesTeam).map(r => r.team).concat(mehr))) if(!S.teams[t]) await put('teams', t, DEFAULT_TEAMS[t]);
+    await batch(rows, r => put('events', r.exId || uid(), kalenderEvent(r, r.exId ? clone(S.events[r.exId]) : null, r.zeit ? addMin(r.zeit, -(r.heim ? +S.club.treffHeim : +S.club.treffAus)) : '')));
+    toast(rows.length + ' Termine übernommen.');
+    S.vk = {rows:null, busy:false, err:''}; S.view = 'termine'; S.sub = null; S.f = {...S.f, scope:'alle', team:'', typ:'', zeit:'kommend'}; S.cal = {an:true, ym:'', day:''};
+  } catch(e){ console.error(e); V.busy = false; V.rows = classifyKalender(V.rows, S.events, S.teams, DEFAULT_TEAMS); V.err = 'Nicht alle Termine wurden gespeichert. ' + errMsg(e) + ' Die Liste zeigt, was noch fehlt.'; }
+  render();
+}
+
+/* ---------- Spieler ---------- */
+function viewSpieler(){
+  const q = S.pf.q.trim().toLowerCase();
+  const list = Object.entries(S.players).map(([id,p]) => ({id,...p})).filter(p => {
+    if(!S.pf.inaktiv && p.status === 'inaktiv') return false;
+    if(S.pf.team && !(p.teams||[]).includes(S.pf.team)) return false;
+    if(q && !(pName(p).toLowerCase().includes(q) || (p.nummer && String(p.nummer) === q))) return false;
+    return true;
+  }).sort((a,b) => a.name.localeCompare(b.name) || a.vorname.localeCompare(b.vorname));
+  let h = `<input class="search" id="pq" type="search" placeholder="Name suchen" value="${esc(S.pf.q)}" aria-label="Spieler suchen">`;
+  h += `<div class="chips"><button type="button" class="chip" data-act="pteam" data-v="" aria-pressed="${!S.pf.team}">Alle (${Object.values(S.players).filter(p=>p.status!=='inaktiv').length})</button>${teamList().map(t => `<button type="button" class="chip" data-act="pteam" data-v="${esc(t.id)}" aria-pressed="${S.pf.team===t.id}">${esc(t.name)} (${Object.values(S.players).filter(p => p.status!=='inaktiv' && (p.teams||[]).includes(t.id)).length})</button>`).join('')}<button type="button" class="chip" data-act="pinaktiv" aria-pressed="${S.pf.inaktiv}">Inaktive zeigen</button></div>`;
+  if(!list.length){
+    h += `<div class="card empty"><b>${Object.keys(S.players).length ? 'Niemand gefunden' : 'Noch keine Spieler'}</b>${S.canEdit ? 'Lege Spieler einzeln an oder importiere eine Liste (CSV).' : ''}${S.canEdit ? `<div class="row" style="justify-content:center;margin-top:12px"><button type="button" class="btn primary" data-act="pnew">Spieler anlegen</button><button type="button" class="btn" data-act="sub" data-sub="pimport">Liste importieren</button></div>` : ''}</div>`;
+  } else {
+    h += `<div class="list">` + list.map(p => {
+      const fits = (p.teams||[]).map(t => teamFit(S.teams[t], p.geb)).filter(f => f && f.lvl === 'warn');
+      const nb = nextBirthday(p.geb);
+      const c = S.contacts[p.id] || {};
+      const ini = ((p.vorname||'')[0]||'') + ((p.name||'')[0]||'');
+      return `<button type="button" class="prow" data-act="player" data-id="${esc(p.id)}">
+        <div class="ava" style="--tc:${esc(firstTeamColor(p.teams))}">${esc(ini.toUpperCase())}</div>
+        <div style="min-width:0"><div class="pname">${esc(p.name)}, ${esc(p.vorname)}${p.nummer ? ` <span class="muted">#${esc(p.nummer)}</span>` : ''}${p.status==='inaktiv' ? ' <span class="pill p-o">inaktiv</span>' : ''}</div>
+          <div class="row" style="gap:4px;margin-top:2px">${(p.teams||[]).map(tchip).join('')}${p.rolle && p.rolle !== 'Spieler' ? `<span class="pill p-training">${esc(p.rolle)}</span>` : ''}</div>
+          ${S.isStaff && (c.tel || c.mail) ? `<div class="small muted" style="overflow-wrap:anywhere">${esc([c.tel, c.mail].filter(Boolean).join(' · '))}</div>` : ''}
+          ${fits.length ? `<div class="warn">${esc(fits.map(f => f.txt).join(', '))}</div>` : ''}</div>
+        <div class="ev-side">${p.geb ? `<span class="muted">${parseD(p.geb).getFullYear()}</span>` : ''}${nb && nb.days <= 7 ? `<span class="pill p-m">${nb.days === 0 ? 'Geb. heute' : 'Geb. in '+nb.days+' T.'}</span>` : ''}</div></button>`;
+    }).join('') + `</div>`;
+  }
+  if(S.canEdit) h += `<button type="button" class="btn primary fab" data-act="pnew">+ Spieler</button>`;
+  return h;
+}
+
+/* ---------- Teams ---------- */
+function viewTeams(){
+  const teams = teamList(); const s = seasonStart();
+  let h = `<div class="row between"><h2 style="font-size:24px">Mannschaften</h2><span class="muted small">Saison ${s}/${String(s+1).slice(2)}</span></div>`;
+  if(!teams.length){
+    return h + `<div class="card empty"><b>Noch keine Mannschaften</b>${S.isAdmin ? `<div style="margin-top:12px"><button type="button" class="btn primary" data-act="seedteams">Männer, Alte Herren, A-Jugend bis Bambini anlegen</button></div>` : ''}</div>`;
+  }
+  const t0 = todayStr();
+  h += `<div class="list">` + teams.map(t => {
+    const ps = Object.values(S.players).filter(p => p.status !== 'inaktiv' && (p.teams||[]).includes(t.id));
+    const staff = ps.filter(p => STAFF.includes(p.rolle));
+    const next = Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => evTeams(e).includes(t.id) && e.datum >= t0 && e.status !== 'abgesagt').sort((a,b) => (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')))[0];
+    const jg = t.u ? jahrgaenge(t.u, s) : null;
+    return `<div class="card pad" style="border-left:4px solid ${esc(t.farbe||'#888')};display:flex;flex-direction:column;gap:8px">
+      <div class="row between"><h3 style="font-size:22px">${esc(t.name)}</h3><span class="muted small">${t.u ? 'U'+t.u+' · Jahrgänge '+jg[0]+'/'+jg[1] : t.ab ? 'ab '+t.ab+' Jahre' : ''}</span></div>
+      <div class="stat small"><span><b>${ps.length - staff.length}</b> Spieler</span><span><b>${staff.length}</b> Trainer/Betreuer</span>${t.trainer ? `<span>Trainer: ${esc(t.trainer)}</span>` : (staff.length ? `<span>${esc(staff.map(pName).join(', '))}</span>` : '')}</div>
+      ${(t.training||[]).length ? `<div class="small"><span class="lbl">Training</span> ${t.training.map(tr => esc(WDL[tr.tag]+' '+tr.von+(tr.bis?'–'+tr.bis:'')+(tr.ort?' · '+tr.ort:''))).join('<br>')}</div>` : ''}
+      ${next ? `<button type="button" class="btn small" data-act="ev" data-id="${esc(next.id)}" style="justify-content:flex-start">Nächster Termin: ${esc(WD[parseD(next.datum).getDay()]+' '+parseD(next.datum).getDate()+'.'+(parseD(next.datum).getMonth()+1)+'. '+(next.zeit||'')+' · '+evTitle(next))}</button>` : '<div class="small muted">Kein kommender Termin</div>'}
+      <div class="row">
+        <button type="button" class="btn small" data-act="teamfilter" data-id="${esc(t.id)}">Termine</button>
+        <button type="button" class="btn small" data-act="teamplayers" data-id="${esc(t.id)}">Kader</button>
+        <button type="button" class="btn small" data-act="aemter" data-id="${esc(t.id)}">Rollen & Aufgaben${(t.aemter||[]).length ? ' ('+t.aemter.length+')' : ''}</button>
+        ${t.fbUrl ? `<a class="btn small" href="${esc(t.fbUrl)}" target="_blank" rel="noopener">fussball.de</a>` : ''}
+        ${canTrain(t.id) ? `<button type="button" class="btn small" data-act="teamedit" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}${canManage([t.id]) ? `<button type="button" class="btn small" data-act="serie" data-id="${esc(t.id)}">Trainings anlegen</button><button type="button" class="btn small" data-act="importteam" data-id="${esc(t.id)}">Spielplan importieren</button>` : ''}
+      </div></div>`;
+  }).join('') + `</div>`;
+  if(S.isAdmin) h += `<button type="button" class="btn" data-act="teamedit" data-id="">+ Weitere Mannschaft</button>`;
+  return h;
+}
+
+/* ---------- Rollen & Aufgaben ---------- */
+function teamPlayers(tid){ return Object.entries(S.players).map(([id,p]) => ({id,...p})).filter(p => p.status !== 'inaktiv' && (p.teams||[]).includes(tid)).sort((a,b) => String(a.name).localeCompare(b.name) || String(a.vorname).localeCompare(b.vorname)); }
+function aTaskLines(v){ return String(v||'').split('\n').map(x => x.trim()).filter(Boolean); }
+function aOpen(a){ return Math.max(0, (+a.anzahl||1) - (a.pids||[]).filter(pid => S.players[pid]).length); }
+function aHolders(a){
+  const ps = (a.pids||[]).map(pid => S.players[pid]).filter(Boolean); const o = aOpen(a);
+  return (ps.length ? esc(ps.map(pName).join(', ')) : '') + (o ? `${ps.length ? ' · ' : ''}<span class="warn">${o} offen</span>` : '');
+}
+function aBody(a){
+  const v = a.vertr && S.players[a.vertr];
+  return `${a.verein ? `<div class="small"><b>Ansprechpartner im Verein (Organigramm):</b> ${esc(a.verein)}</div>` : ''}${a.ressort ? `<div class="small muted">Koordiniert von: ${esc(a.ressort)}</div>` : ''}${a.ziel ? `<div class="small"><b>Ziel:</b> ${esc(a.ziel)}</div>` : ''}`
+    + RHYTHMEN.filter(([k]) => aTaskLines(a[k]).length).map(([k,l]) => `<div><span class="lbl">${l}</span><ul style="margin:2px 0 0;padding-left:20px">${aTaskLines(a[k]).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')
+    + `${a.aufwand ? `<div class="small"><b>Aufwand:</b> ${esc(a.aufwand)}</div>` : ''}${v ? `<div class="small"><b>Vertretung:</b> ${esc(pName(v))}</div>` : ''}`;
+}
+function aCard(tid, a){
+  return `<details class="help"><summary>${esc(a.name)} <span class="small" style="font-weight:400">– ${aHolders(a) || '<span class="muted">niemand</span>'}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${aBody(a)}${canTrain(tid) ? `<div class="row"><button type="button" class="btn small" data-act="aedit" data-id="${esc(tid)}" data-a="${esc(a.id)}">Bearbeiten</button></div>` : ''}</div></details>`;
+}
+function myAemter(pid){
+  const out = [];
+  teamList().forEach(t => (t.aemter||[]).forEach(a => { if((a.pids||[]).includes(pid)) out.push({tid:t.id, a, vertr:false}); else if(a.vertr === pid) out.push({tid:t.id, a, vertr:true}); }));
+  return out;
+}
+function sheetAemter(tid){
+  const t = S.teams[tid]; if(!t) return '';
+  const list = t.aemter || [];
+  const plaetze = list.reduce((n,a) => n + (+a.anzahl||1), 0), offen = list.reduce((n,a) => n + aOpen(a), 0);
+  let b = list.length ? `<div class="small muted">${plaetze - offen} von ${plaetze} Plätzen besetzt. Tippe auf eine Rolle für die Aufgaben.</div>` : `<div class="small muted">Noch keine Rollen angelegt.${S.canEdit ? ' Mit der Vorlage startest du mit Trainerteam, Mannschaftsrat und Spieler-Ämtern.' : ''}</div>`;
+  const gruppen = AGRUPPEN.concat([...new Set(list.map(a => a.gruppe).filter(g => g && !AGRUPPEN.includes(g)))]);
+  gruppen.forEach(g => { const xs = list.filter(a => (a.gruppe || 'Spieler-Amt') === g); if(xs.length) b += `<b style="margin-top:4px">${esc(g)}</b>` + xs.map(a => aCard(tid, a)).join(''); });
+  if(canTrain(tid)){
+    b += `<div class="row" style="margin-top:4px"><button type="button" class="btn small primary" data-act="anew" data-id="${esc(tid)}">+ Rolle</button><button type="button" class="btn small" data-act="avorlage" data-id="${esc(tid)}">Vorlage Männermannschaft laden</button><button type="button" class="btn small" data-act="aorga" data-id="${esc(tid)}">Mannschaftsrat nach Organigramm</button><button type="button" class="btn small" data-act="adienste" data-id="${esc(tid)}">Spieltagsdienste verteilen</button></div>
+      <div class="small muted">„Spieltagsdienste verteilen“ teilt bei allen kommenden Heimspielen ohne Dienste je 2 Spieler im Wechsel ein: ${esc(SPIELTAG_DIENSTE.join(', '))}. Wer bisher am wenigsten dran war, kommt zuerst.</div>`;
+  }
+  return sheetWrap('Rollen & Aufgaben · ' + t.name, b);
+}
+function sheetAForm(tid, aid){
+  const t = S.teams[tid]; if(!t) return '';
+  const a = aid ? clone((t.aemter||[]).find(x => x.id === aid)) : AMT('Spieler-Amt', '');
+  if(!a) return '';
+  const ps = teamPlayers(tid); (a.pids||[]).forEach(pid => { if(S.players[pid] && !ps.some(p => p.id === pid)) ps.push({id:pid, ...S.players[pid]}); });
+  const b = `<form class="f" data-form="amt" data-id="${esc(tid)}" data-a="${esc(aid||'')}">
+    <div class="f2"><div class="fld"><label for="aN">Rolle</label><input id="aN" name="name" value="${esc(a.name)}" required placeholder="z. B. Ballwart"></div><div class="fld"><label for="aG">Bereich</label><select id="aG" name="gruppe">${AGRUPPEN.map(g => `<option ${a.gruppe===g?'selected':''}>${g}</option>`).join('')}</select></div></div>
+    <div class="f2"><div class="fld"><label for="aAz">Anzahl Personen</label><input id="aAz" name="anzahl" type="number" min="1" max="20" value="${esc(a.anzahl||1)}"></div><div class="fld"><label for="aR">Koordiniert von</label><input id="aR" name="ressort" value="${esc(a.ressort||'')}" placeholder="z. B. Materialwart"></div></div>
+    <div class="fld"><label for="aVr">Ansprechpartner im Verein (laut Organigramm)</label><input id="aVr" name="verein" value="${esc(a.verein||'')}" placeholder="z. B. Sportwart · Spielplan"></div>
+    <div class="fld"><span class="lbl">Wer übernimmt die Rolle?</span><div class="checks">${ps.map(p => `<label><input type="checkbox" name="pids" value="${esc(p.id)}" ${(a.pids||[]).includes(p.id)?'checked':''}>${esc(pName(p))}</label>`).join('') || '<span class="small muted">Noch keine Spieler in dieser Mannschaft.</span>'}</div></div>
+    <div class="fld"><label for="aV">Vertretung</label><select id="aV" name="vertr"><option value="">–</option>${ps.map(p => `<option value="${esc(p.id)}" ${a.vertr===p.id?'selected':''}>${esc(pName(p))}</option>`).join('')}</select></div>
+    <div class="fld"><label for="aZ">Ziel</label><input id="aZ" name="ziel" value="${esc(a.ziel||'')}"></div>
+    <span class="small muted">Aufgaben nach Rhythmus, eine Aufgabe pro Zeile.</span>
+    ${RHYTHMEN.map(([k,l]) => `<div class="fld"><label for="a_${k}">${l}</label><textarea id="a_${k}" name="${k}" rows="3">${esc(a[k]||'')}</textarea></div>`).join('')}
+    <div class="fld"><label for="aAw">Aufwand (Richtwert)</label><input id="aAw" name="aufwand" value="${esc(a.aufwand||'')}" placeholder="z. B. wöchentlich ca. 30 Min. · Spieltag ca. 15 Min."></div>
+    <button class="btn primary" type="submit">Speichern</button>${aid ? `<button type="button" class="btn danger" data-act="adel" data-id="${esc(tid)}" data-a="${esc(aid)}">Rolle löschen</button>` : ''}
+    <button type="button" class="btn" data-act="aemter" data-id="${esc(tid)}">Zurück zur Übersicht</button></form>`;
+  return sheetWrap(aid ? a.name + ' bearbeiten' : 'Neue Rolle', b);
+}
+function planDienste(tid){
+  const t0 = todayStr();
+  const games = Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => e.typ === 'spiel' && e.heim && evTeams(e).includes(tid) && e.datum >= t0 && e.status !== 'abgesagt' && !(e.dienste||[]).some(d => SPIELTAG_DIENSTE.includes(d.name))).sort((a,b) => (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')));
+  const ps = teamPlayers(tid).filter(p => !STAFF.includes(p.rolle)).map(p => p.id);
+  const cnt = {}; ps.forEach(pid => cnt[pid] = 0);
+  Object.values(S.events).forEach(e => { if(!evTeams(e).includes(tid)) return; new Set((e.dienste||[]).filter(d => SPIELTAG_DIENSTE.includes(d.name)).map(d => d.pid)).forEach(pid => { if(pid in cnt) cnt[pid]++; }); });
+  const plan = !ps.length ? [] : games.map(g => {
+    const pick = ps.slice().sort((a,b) => cnt[a] - cnt[b]).slice(0, 2); pick.forEach(pid => cnt[pid]++);
+    const p1 = pick[0], p2 = pick[1] || pick[0];
+    return {id:g.id, dienste:[{name:SPIELTAG_DIENSTE[0], pid:p1}, {name:SPIELTAG_DIENSTE[3], pid:p1}, {name:SPIELTAG_DIENSTE[1], pid:p2}, {name:SPIELTAG_DIENSTE[2], pid:p2}]};
+  });
+  return {plan, spieler: ps.length};
+}
+function viewAufgaben(){
+  const m = me();
+  let h = back + `<h2 style="font-size:24px">Meine Aufgaben</h2>`;
+  if(!m) return h + `<div class="card empty"><b>Wer bist du?</b>Wähle deinen Namen, dann siehst du deine Rollen und Dienste.<div style="margin-top:12px"><button type="button" class="btn primary" data-act="whoami">Namen wählen</button></div></div>`;
+  const mine = myAemter(S.meId);
+  h += mine.length ? mine.map(x => `<div class="card pad" style="border-left:4px solid ${esc(S.teams[x.tid]?.farbe||'#888')};display:flex;flex-direction:column;gap:8px"><div class="row between"><h3 style="font-size:20px">${esc(x.a.name)}${x.vertr ? ' <span class="small muted" style="font-weight:400">(Vertretung)</span>' : ''}</h3>${tchip(x.tid)}</div>${aBody(x.a)}</div>`).join('')
+    : `<div class="card empty"><b>Noch keine Rolle</b>Die Rollen werden unter Mannschaften → „Rollen & Aufgaben“ verteilt.</div>`;
+  const t0 = todayStr();
+  const ds = Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => e.datum >= t0 && e.status !== 'abgesagt' && (e.dienste||[]).some(d => d.pid === S.meId)).sort((a,b) => (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')));
+  h += `<h3 style="font-size:20px">Meine nächsten Dienste</h3>` + (ds.length ? `<div class="list">${ds.map(e => { const d = parseD(e.datum); return `<button type="button" class="btn" data-act="ev" data-id="${esc(e.id)}" style="justify-content:flex-start;text-align:left;flex-wrap:wrap">${esc(WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'. · '+evTitle(e))}: <b>${esc(e.dienste.filter(x => x.pid === S.meId).map(x => x.name).join(', '))}</b></button>`; }).join('')}</div>` : `<div class="small muted">Keine Dienste eingeteilt.</div>`);
+  return h;
+}
+
+/* ---------- Mehr ---------- */
+function viewMehr(){
+  if(S.sub === 'import') return viewImport();
+  if(S.sub === 'umgebung' && IS_DEV) return viewUmgebung();
+  if(S.sub === 'vkal' && S.isAdmin) return viewVkal();
+  if(S.sub === 'pinnwand') return viewPinnwand();
+  if(S.sub === 'geburtstage') return viewGeburtstage();
+  if(S.sub === 'statistik') return viewStatistik();
+  if(S.sub === 'pimport') return viewPImport();
+  if(S.sub === 'export') return viewExport();
+  if(S.sub === 'einstellungen') return viewSettings();
+  if(S.sub === 'zugaenge') return viewZugaenge();
+  if(S.sub === 'aufgaben') return viewAufgaben();
+  if(S.sub === 'finanzen' && canFin()) return back + (FIN ? FIN.view() : `<div class="empty"><b>${finErr ? 'Nicht geladen' : 'Lädt…'}</b>${esc(finErr)}</div>`);
+  const tiles = [
+    ['umgebung','Dev-Umgebung','Daten aus QA holen, Testdaten, Ansicht als andere Rolle', IS_DEV],
+    ['aufgaben','Meine Aufgaben','Rollen, Ämter und Dienste', true],
+    ['finanzen','Finanzen','Belege, Zahlungen, Steuererklärung', canFin()],
+    ['pinnwand','Pinnwand','Infos an Mannschaften', true],
+    ['import','fussball.de-Import','Spielplan einfügen oder .ics laden', S.canEdit],
+    ['vkal','Vereinskalender übernehmen','Veranstaltungen, Rahmentermine und Spiele aus der Tabelle', S.isAdmin],
+    ['statistik','Trainingsbeteiligung','Zu- und Absagen je Spieler', true],
+    ['geburtstage','Geburtstage','Die nächsten 60 Tage', true],
+    ['pimport','Spielerliste importieren','CSV aus Excel einfügen', S.canEdit],
+    ['export','Export & Kalender','Termine in den Handykalender, Listen als CSV', true],
+    ['zugaenge','Zugänge & Rollen','Admins sowie Trainer, Betreuer, Helfer je Mannschaft', S.isAdmin && !IS_DEV],
+    ['einstellungen','Einstellungen','Verein, Heim-Erkennung, Treffzeiten', true],
+  ].filter(t => t[3]);
+  return `<h2 style="font-size:24px">Mehr</h2><div class="grid2">${tiles.map(t => `<button type="button" class="tile" data-act="sub" data-sub="${t[0]}"><b>${t[1]}</b><span class="muted small">${t[2]}</span></button>`).join('')}</div>
+  <div class="card pad small muted"><b style="color:var(--ink)">Rechte und Datenschutz.</b> Telefonnummern, E-Mails und Elternkontakte sehen nur Trainer. Spieler sehen nur die Termine ihrer Mannschaften, Zu-/Absagen und die Pinnwand und können nur für sich selbst zu- oder absagen. Für Jugendspieler die Einwilligung der Erziehungsberechtigten zur Speicherung einholen. Daten liegen in Firebase (Google), Speicherort EU (Google-Rechenzentren).</div>`;
+}
+const back = `<button type="button" class="back" data-act="sub" data-sub="">‹ Zurück</button>`;
+
+function viewImport(){
+  const I = S.imp; const teams = teamList();
+  let h = back + `<h2 style="font-size:24px">Spielplan von fussball.de</h2>`;
+  h += `<details class="help"><summary>So kopierst du den Spielplan</summary><ol>
+    <li>Auf fussball.de deine Mannschaft öffnen (z.&nbsp;B. über die Vereinsseite).</li>
+    <li>Reiter <b>Spielplan</b> wählen, den Zeitraum der Saison einstellen.</li>
+    <li>Die Spielliste markieren (auf dem Handy: lange drücken, Markierung ziehen) und kopieren.</li>
+    <li>Hier einfügen und auf <b>Spiele erkennen</b> tippen. Alternativ eine .ics-Kalenderdatei laden.</li>
+    <li>Vorschau prüfen. Bereits importierte Spiele werden erkannt, Verlegungen als Änderung angezeigt.</li></ol></details>`;
+  h += `<div class="fld"><label for="impTeam">Mannschaft</label><select id="impTeam"><option value="">Bitte wählen</option>${teams.filter(t => canManage([t.id])).map(t => `<option value="${esc(t.id)}" ${I.team===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`;
+  h += `<div class="fld"><label for="impText">Kopierter Spielplan</label><textarea id="impText" rows="7" placeholder="z. B.&#10;So, 15.11.2026 | 14:00 | Kreisoberliga&#10;FSV Oberwiera&#10;SV Musterdorf">${esc(I.text)}</textarea></div>`;
+  h += `<div class="row"><button type="button" class="btn primary" data-act="impparse" ${I.busy?'disabled':''}>Spiele erkennen</button>${SAMPLE ? `<button type="button" class="btn" data-act="impai" ${I.busy?'disabled':''}>${I.busy ? 'Claude liest…' : 'Mit Claude erkennen'}</button>` : ''}<label class="btn" for="impFile">.ics-Datei laden</label><input id="impFile" type="file" accept=".ics,.ical,.txt,.csv,text/calendar,text/plain" hidden></div>`;
+  if(I.rows.length){
+    const nNew = I.rows.filter(r => r.on && r.state === 'neu').length, nUpd = I.rows.filter(r => r.on && r.state === 'geändert').length;
+    h += `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row between"><b>${I.rows.length} Spiele erkannt</b><span class="small muted">${nNew} neu · ${nUpd} geändert</span></div>
+      <div class="tablewrap"><table><thead><tr><th></th><th>Datum</th><th>Zeit</th><th>Heim</th><th>Gast</th><th>Wettbewerb</th><th>Status</th></tr></thead><tbody>
+      ${I.rows.map((r,i) => `<tr><td><input type="checkbox" id="ir-on-${i}" data-ir="${i}" data-k="on" ${r.on?'checked':''} aria-label="übernehmen" style="min-width:0;width:auto"></td>
+        <td><input type="date" id="ir-d-${i}" data-ir="${i}" data-k="datum" value="${esc(r.datum)}" style="min-width:130px"></td>
+        <td><input type="time" id="ir-z-${i}" data-ir="${i}" data-k="zeit" value="${esc(r.zeit)}" style="min-width:90px"></td>
+        <td><input id="ir-h-${i}" data-ir="${i}" data-k="heim" value="${esc(r.heim)}" style="min-width:140px"></td>
+        <td><input id="ir-g-${i}" data-ir="${i}" data-k="gast" value="${esc(r.gast)}" style="min-width:140px"></td>
+        <td><input id="ir-w-${i}" data-ir="${i}" data-k="wettbewerb" value="${esc(r.wettbewerb)}" style="min-width:120px"></td>
+        <td><span class="pill ${r.state==='neu'?'p-y':r.state==='geändert'?'p-m':'p-o'}">${esc(r.state)}</span>${r.own ? '' : '<div class="warn">kein eigenes Team erkannt</div>'}${r.flags ? `<div class="warn">${esc(r.flags)}</div>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="small muted">Heim/Auswärts wird über die Stichworte in den Einstellungen erkannt (${esc(S.club.heimKeys)}). Treffzeit: ${S.club.treffHeim} min vor Heim-, ${S.club.treffAus} min vor Auswärtsspielen.</div>
+      <button type="button" class="btn primary" data-act="impdo" ${I.busy || !I.team ? 'disabled' : ''}>${I.busy ? 'Speichert…' : (nNew+nUpd)+' Spiele übernehmen'}</button>${!I.team ? '<div class="warn">Bitte zuerst die Mannschaft wählen.</div>' : ''}</div>`;
+  }
+  return h;
+}
+function classifyRows(rows, team){
+  const keys = ownKeys(S.club);
+  return rows.map(r => {
+    const hOwn = isOwn(r.heim, keys), gOwn = isOwn(r.gast, keys);
+    const key = r.uid ? 'ics:'+r.uid : fbKey(team || 'x', r.heim, r.gast, r.datum || todayStr());
+    const heimS = hOwn || !gOwn;
+    const ex = Object.entries(S.events).find(([,e]) => e.extId === key) || (r.datum && Object.entries(S.events).find(([,e]) => e.quelle === 'vereinskalender' && !e.extId && sameGame(e, team, heimS, heimS ? r.gast : r.heim, r.datum)));
+    let state = 'neu';
+    if(ex){ const e = ex[1]; state = (e.datum === r.datum && (e.zeit||'') === (r.zeit||'') && (e.wettbewerb||'') === (r.wettbewerb||'') && (!r.ort || e.ort === r.ort)) ? 'unverändert' : 'geändert'; }
+    return {...r, own: hOwn || gOwn, heimSpiel: hOwn || (!gOwn && !hOwn ? true : false), key, exId: ex ? ex[0] : null, state, on: state !== 'unverändert' && (hOwn || gOwn)};
+  });
+}
+async function doImport(){
+  const I = S.imp; if(!I.team){ toast('Bitte die Mannschaft wählen.'); return; }
+  const rows = classifyRows(I.rows, I.team).filter((r,i) => I.rows[i].on && r.state !== 'unverändert');
+  if(!rows.length){ toast('Nichts zu übernehmen.'); return; }
+  I.busy = true; render();
+  try {
+    await batch(rows, async r => {
+      const keys = ownKeys(S.club); const heim = isOwn(r.heim, keys) || !isOwn(r.gast, keys);
+      const base = r.exId ? clone(S.events[r.exId]) : {typ:'spiel', teams:[I.team], status:'geplant', quelle:'fussball.de', notiz:'', ergebnis:''};
+      const ev = {...base, datum:r.datum, zeit:r.zeit||'', heim, gegner: heim ? r.gast : r.heim, wettbewerb:r.wettbewerb||'', extId:r.key, quelle:'fussball.de',
+        ort: r.ort || base.ort || '', treff: r.zeit ? addMin(r.zeit, -(heim ? +S.club.treffHeim : +S.club.treffAus)) : (base.treff||'')};
+      if(r.score && !ev.ergebnis) ev.ergebnis = r.score;
+      if(r.flags && /abgesetzt|abgesagt|ausgefallen|annulliert/i.test(r.flags)) ev.status = 'abgesagt';
+      if(r.exId && base.datum && base.datum !== r.datum) ev.notiz = ((base.notiz||'') + ' Verlegt vom ' + base.datum.split('-').reverse().join('.') + '.').trim();
+      await put('events', r.exId || uid(), ev);
+    });
+    toast(rows.length + ' Spiele übernommen.');
+    S.imp = {team:I.team, text:'', rows:[], busy:false};
+    S.view = 'termine'; S.sub = null; S.f = {...S.f, scope:'alle', team:I.team, zeit:'kommend', typ:''};
+  } catch(e){ toast(errMsg(e)); I.busy = false; }
+  render();
+}
+async function aiParse(){
+  const I = S.imp; if(!I.text.trim()){ toast('Bitte zuerst den Spielplan einfügen.'); return; }
+  I.busy = true; render();
+  const prompt = `Extrahiere alle Fußballspiele aus dem folgenden, von fussball.de kopierten Spielplan. Antworte NUR mit JSON in genau dieser Form:
+{"spiele":[{"datum":"YYYY-MM-DD","uhrzeit":"HH:MM","heim":"Heimmannschaft","gast":"Gastmannschaft","wettbewerb":"Liga oder Pokal","ort":"Spielstätte falls genannt","hinweis":"z. B. abgesetzt, sonst leer"}]}
+Unbekannte Felder als leeren String. Ergebnisse ignorieren. Zweistellige Jahre als 20xx lesen.
+
+Spielplan:
+"""
+${I.text.slice(0, 30000)}
+"""`;
+  try {
+    let v;
+    if(typeof SAMPLE.json === 'function') v = await SAMPLE.json(prompt, {modelTier:'quick'});
+    else { const r = await SAMPLE(prompt, {modelTier:'quick'}); v = r.text; }
+    if(typeof v === 'string'){ const m = v.match(/\{[\s\S]*\}/); v = m ? JSON.parse(m[0]) : null; }
+    const arr = (v && (v.spiele || v)) || [];
+    const rows = (Array.isArray(arr) ? arr : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.datum)).map(x => ({datum:x.datum, zeit:/^\d{2}:\d{2}$/.test(x.uhrzeit||'') ? x.uhrzeit : '', heim:x.heim||'', gast:x.gast||'', wettbewerb:x.wettbewerb||'', ort:x.ort||'', flags:x.hinweis||'', score:''}));
+    I.rows = classifyRows(rows, I.team);
+    toast(rows.length ? rows.length + ' Spiele erkannt.' : 'Claude hat keine Spiele gefunden.');
+  } catch(e){
+    if(e && e.code === 'not_granted') SAMPLE = null;
+    toast(e && e.code === 'rate_limited' ? 'Gerade zu viele Anfragen. Bitte gleich nochmal.' : 'Erkennung mit Claude fehlgeschlagen. Nutze „Spiele erkennen“.');
+  }
+  I.busy = false; render();
+}
+
+function viewPinnwand(){
+  const m = me();
+  const posts = Object.entries(S.posts).map(([id,p]) => ({id,...p})).sort((a,b) => b.at-a.at)
+    .filter(p => S.isAdmin || !m || !p.teams || !p.teams.length || (m.teams||[]).some(t => p.teams.includes(t)));
+  let h = back + `<h2 style="font-size:24px">Pinnwand</h2>`;
+  if(S.canEdit) h += `<form class="card pad f" data-form="post"><div class="fld"><label for="postText">Neue Info</label><textarea id="postText" name="text" required placeholder="z. B. Am Samstag Abfahrt 12:15 am Sportplatz, bitte Fahrer melden."></textarea></div>
+    <div class="fld"><span class="lbl">${S.isAdmin ? 'Für (leer = alle)' : 'Für'}</span><div class="checks">${teamList().filter(t => canManage([t.id])).map(t => `<label><input type="checkbox" name="teams" value="${esc(t.id)}">${esc(t.name)}</label>`).join('')}</div></div>
+    <div class="fld"><label for="postAutor">Von</label><input id="postAutor" name="autor" value="${esc(me() ? pName(me()) : '')}" placeholder="Name"></div><button class="btn primary" type="submit">Veröffentlichen</button></form>`;
+  if(!posts.length) h += `<div class="card empty"><b>Noch keine Einträge</b></div>`;
+  h += posts.map(p => `<div class="card pad" style="display:flex;flex-direction:column;gap:6px"><div class="row between"><span class="small muted">${esc(new Date(p.at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}${p.autor ? ' · '+esc(p.autor) : ''}</span><span>${(p.teams||[]).map(tchip).join(' ')||'<span class="small muted">alle</span>'}</span></div><div style="white-space:pre-wrap">${esc(p.text)}</div>${canManageAll(p.teams) ? `<div><button type="button" class="btn small danger" data-act="postdel" data-id="${esc(p.id)}">Löschen</button></div>` : ''}</div>`).join('');
+  return h;
+}
+function viewGeburtstage(){
+  const list = Object.entries(S.players).map(([id,p]) => ({id,...p, nb:nextBirthday(p.geb)})).filter(p => p.nb && p.nb.days <= 60 && p.status !== 'inaktiv').sort((a,b) => a.nb.days-b.nb.days);
+  return back + `<h2 style="font-size:24px">Geburtstage</h2>` + (list.length ? `<div class="card pad"><table><tbody>${list.map(p => `<tr><td class="num" style="width:70px">${p.nb.date.getDate()}.${p.nb.date.getMonth()+1}.</td><td><b>${esc(pName(p))}</b><div>${(p.teams||[]).map(tchip).join(' ')}</div></td><td class="num">${p.nb.age} J.</td><td class="num">${p.nb.days === 0 ? '<span class="pill p-y">heute</span>' : 'in '+p.nb.days+' T.'}</td></tr>`).join('')}</tbody></table></div>` : `<div class="card empty"><b>Keine Geburtstage</b>in den nächsten 60 Tagen.</div>`);
+}
+function viewStatistik(){
+  const st = S.stat; const teams = teamList(); if(!st.team && teams[0]) st.team = (me() && (me().teams||[])[0]) || teams[0].id;
+  const t0 = todayStr(); const from = st.days === 'saison' ? seasonStart()+'-07-01' : addDays(t0, -st.days);
+  const evs = Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => evTeams(e).includes(st.team) && e.datum < t0 && e.datum >= from && e.status !== 'abgesagt' && (!st.typ || e.typ === st.typ));
+  const ps = Object.entries(S.players).map(([id,p]) => ({id,...p})).filter(p => p.status !== 'inaktiv' && (p.teams||[]).includes(st.team) && !STAFF.includes(p.rolle));
+  const rows = ps.map(p => { const c = {y:0,n:0,m:0,o:0}; evs.forEach(e => { const s = attOf(e.id)[p.id]?.s; if(s==='y'||s==='n'||s==='m') c[s]++; else c.o++; }); return {p, c, q: evs.length ? c.y/evs.length : 0}; }).sort((a,b) => b.q-a.q || a.p.name.localeCompare(b.p.name));
+  let h = back + `<h2 style="font-size:24px">Trainingsbeteiligung</h2>`;
+  h += `<div class="f3"><div class="fld"><label for="stTeam">Mannschaft</label><select id="stTeam">${teams.map(t => `<option value="${esc(t.id)}" ${st.team===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="fld"><label for="stDays">Zeitraum</label><select id="stDays">${[[30,'30 Tage'],[60,'60 Tage'],[120,'120 Tage']].map(([v,l]) => `<option value="${v}" ${String(st.days)===String(v)?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="fld"><label for="stTyp">Art</label><select id="stTyp">${[['training','Training'],['spiel','Spiele'],['','Alle']].map(([v,l]) => `<option value="${v}" ${st.typ===v?'selected':''}>${l}</option>`).join('')}</select></div></div>`;
+  h += `<div class="small muted">${evs.length} Termine ausgewertet. Quote = Zusagen geteilt durch Termine.</div>`;
+  if(!rows.length || !evs.length) return h + `<div class="card empty"><b>Noch keine Daten</b>Vergangene Termine mit Rückmeldungen erscheinen hier.</div>`;
+  h += `<div class="card pad tablewrap"><table><thead><tr><th>Spieler</th><th class="num">Zu</th><th class="num">Ab</th><th class="num">Offen</th><th style="width:30%">Quote</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(pName(r.p))}</td><td class="num" style="color:var(--ok)">${r.c.y}</td><td class="num" style="color:var(--no)">${r.c.n}</td><td class="num muted">${r.c.o + r.c.m}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${Math.round(r.q*100)}%"></i></div><span class="num small" style="width:38px">${Math.round(r.q*100)}%</span></div></td></tr>`).join('')}</tbody></table></div>`;
+  return h;
+}
+function viewPImport(){
+  const rows = parsePlayersCSV(S.pimp.text);
+  return back + `<h2 style="font-size:24px">Spielerliste importieren</h2>
+    <div class="card pad small">Eine Zeile je Person, Spalten mit Semikolon oder Tab getrennt (direkt aus Excel kopierbar):<br><code>Vorname;Name;Geburtstag;Mannschaften;Telefon;E-Mail</code><br>Mannschaften mit Komma trennen, z.&nbsp;B. <code>Männer, AH</code> oder <code>C-Jugend</code>. Die E-Mail wird automatisch als Login-E-Mail für die App hinterlegt.</div>
+    <div class="fld"><label for="pimpText">Daten</label><textarea id="pimpText" rows="8" placeholder="Max;Muster;14.03.2012;C-Jugend;0171 1234567;eltern@example.de">${esc(S.pimp.text)}</textarea></div>
+    ${rows.length ? `<div class="card pad tablewrap"><table><thead><tr><th>Name</th><th>Geb.</th><th>Teams</th><th>Kontakt</th></tr></thead><tbody>${rows.map(r => { const ids = matchTeams(r.teamsRaw, S.teams); return `<tr><td>${esc(r.vorname+' '+r.name)}</td><td>${esc(r.geb ? r.geb.split('-').reverse().join('.') : '–')}</td><td>${ids.map(tchip).join(' ') || '<span class="warn">keine</span>'}</td><td class="small">${esc([r.tel,r.mail].filter(Boolean).join(' · '))}</td></tr>`; }).join('')}</tbody></table></div>
+    <button type="button" class="btn primary" data-act="pimpdo">${rows.length} Personen übernehmen</button>` : ''}`;
+}
+function csvCell(v){ v = String(v ?? ''); return /[;"\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+function playersCSV(){
+  const head = ['Vorname','Name','Geburtstag','Mannschaften','Rolle','Nummer','Telefon','E-Mail','Erziehungsberechtigte','Telefon Eltern','E-Mail Eltern','Status'];
+  const rows = Object.entries(S.players).map(([id,p]) => ({id,...p})).sort((a,b) => a.name.localeCompare(b.name)).map(p => { const c = S.contacts[p.id] || {}; return [p.vorname, p.name, p.geb ? p.geb.split('-').reverse().join('.') : '', (p.teams||[]).map(t => S.teams[t]?.name || t).join(', '), p.rolle||'', p.nummer||'', c.tel||'', c.mail||'', c.eltern||'', c.elternTel||'', c.elternMail||'', p.status||'aktiv']; });
+  return [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
+}
+function eventsCSV(evs){
+  const head = ['Datum','Beginn','Ende','Treff','Art','Mannschaften','Gegner','Heim/Auswärts','Wettbewerb','Ort','Status','Ergebnis','Zusagen','Absagen'];
+  return [head, ...evs.map(e => { const c = counts(e); return [e.datum.split('-').reverse().join('.'), e.zeit||'', e.ende||'', e.treff||'', typLabel(e), evTeams(e).map(t => groupOf(t)?.name||t).join(', '), e.typ==='spiel' ? e.gegner||'' : e.titel||'', e.typ==='spiel' ? (e.heim?'Heim':'Auswärts') : '', e.wettbewerb||'', e.ort||'', e.status||'', e.ergebnis||'', c.y, c.n]; })].map(r => r.map(csvCell).join(';')).join('\r\n');
+}
+function icsEsc(v){ return String(v||'').replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\n/g,'\\n'); }
+function toICS(evs){
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SGSO Teamplaner//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+icsEsc((S.club.name||'SGSO')+' Termine'),'X-WR-TIMEZONE:Europe/Berlin'];
+  evs.forEach(e => {
+    const d = e.datum.replace(/-/g,'');
+    L.push('BEGIN:VEVENT','UID:'+e.id+'@sgso-teamplaner','DTSTAMP:'+stamp);
+    if(e.zeit){ const end = e.ende || addMin(e.zeit, e.typ === 'spiel' ? 120 : 90); L.push('DTSTART:'+d+'T'+e.zeit.replace(':','')+'00', 'DTEND:'+(end < e.zeit ? addDays(e.datum,1).replace(/-/g,'') : d)+'T'+end.replace(':','')+'00'); }
+    else L.push('DTSTART;VALUE=DATE:'+d, 'DTEND;VALUE=DATE:'+addDays(lastDay(e),1).replace(/-/g,''));
+    const teams = isClubEvent(e) ? '' : evTeams(e).map(t => groupOf(t)?.kurz || t).join('/');
+    L.push('SUMMARY:'+icsEsc((teams ? teams+': ' : '')+(e.typ === 'spiel' ? (e.heim ? 'Heimspiel vs. ' : 'Auswärts bei ')+(e.gegner||'') : evTitle(e))));
+    if(e.ort) L.push('LOCATION:'+icsEsc(e.ort));
+    const desc = [e.treff ? 'Treffpunkt '+e.treff+' Uhr' : '', e.wettbewerb, e.zustaendig ? 'Zuständig: '+e.zustaendig : '', e.notiz].filter(Boolean).join('\n');
+    if(desc) L.push('DESCRIPTION:'+icsEsc(desc));
+    if(e.status === 'abgesagt') L.push('STATUS:CANCELLED'); else if(e.vorschlag) L.push('STATUS:TENTATIVE');
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+function myUpcoming(){ const t = todayStr(); const ids = S.isStaff ? (S.meId ? [S.meId] : []) : S.myPlayers; return Object.entries(S.events).map(([id,e]) => ({id,...e})).filter(e => lastDay(e) >= t && (!ids.length ? true : ids.some(pid => S.players[pid] && forMe(e, S.players[pid])))).sort((a,b) => (a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||''))); }
+function viewExport(){
+  return back + `<h2 style="font-size:24px">Export & Kalender</h2>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Meine Termine in den Handykalender</b><span class="small muted">${myUpcoming().length} kommende Termine als Kalenderdatei (.ics). Datei öffnen und „Alle hinzufügen“ wählen. Bei Änderungen neu exportieren.</span><div class="row"><button type="button" class="btn primary" data-act="icsme">Kalenderdatei laden</button></div></div>
+    ${S.canEdit ? `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Spielerliste</b><span class="small muted">Mit Kontaktdaten, als CSV für Excel (Semikolon getrennt).</span><div class="row"><button type="button" class="btn" data-act="dl" data-what="players">CSV herunterladen</button><button type="button" class="btn" data-act="copy" data-what="players">Kopieren</button></div></div>` : ''}
+    <div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Terminliste</b><span class="small muted">Die Termine der aktuellen Auswahl im Reiter „Termine“ (${filteredEvents().length} Termine), inkl. Zu-/Absagen.</span><div class="row"><button type="button" class="btn" data-act="dl" data-what="events">CSV herunterladen</button><button type="button" class="btn" data-act="icsfilter">Als Kalenderdatei</button></div></div>`;
+}
+/* Zugänge: Admin global, Trainer/Betreuer/Helfer je Mannschaft, Spieler/Eltern über Login-E-Mails */
+function normRole(r){ r = r || {}; return {admin: r.admin === true || r.role === 'admin', trainer:[...(r.trainer||[])], betreuer:[...(r.betreuer||[])], helfer:[...(r.helfer||[])], finanzen: finName(r.finanzen) ? r.finanzen : ''}; }
+async function saveRole(mail, change){
+  const cur = normRole(S.roles && S.roles[mail]);
+  change(cur);
+  const empty = !cur.admin && !cur.trainer.length && !cur.betreuer.length && !cur.helfer.length && !cur.finanzen;
+  if(empty) await deleteDoc(doc(fs, 'roles', mail));
+  else await setDoc(doc(fs, 'roles', mail), {...cur, at: Date.now(), by: S.email});
+  await loadRoles();
+}
+function viewZugaenge(){
+  if(!S.isAdmin) return back + `<div class="card empty"><b>Nur für Admins</b></div>`;
+  if(S.roles === null){ return back + `<div class="empty"><b>Lädt…</b></div>`; }
+  const roles = Object.entries(S.roles).map(([m,r]) => [m, normRole(r)]);
+  const admins = roles.filter(([,r]) => r.admin).map(([m]) => m).sort();
+  const legacy = roles.filter(([,r]) => !r.admin && !r.trainer.length && !r.betreuer.length && !r.helfer.length && !r.finanzen).map(([m]) => m);
+  let h = back + `<h2 style="font-size:24px">Zugänge & Rollen</h2>
+    <div class="card pad small muted"><b style="color:var(--ink)">Admin</b> gilt für den ganzen Verein. Alle anderen Rollen gelten immer für eine Mannschaft:
+      <b style="color:var(--ink)">Trainer</b> pflegen Kader, Termine, Zusagen, Dienste und Rollen ihrer Mannschaft. <b style="color:var(--ink)">Betreuer</b> pflegen Termine, Zusagen und Dienste und sehen die Kontakte. <b style="color:var(--ink)">Helfer</b> sehen die Termine und Dienste der Mannschaft.
+      <b style="color:var(--ink)">Spieler und Eltern</b> bekommen Zugang über „Login-E-Mails“ im Spielerprofil.</div>`;
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Admins (ganzer Verein)</b>
+    ${admins.map(m => `<div class="row between"><span style="overflow-wrap:anywhere">${esc(m)}${m === S.email ? ' <span class="small muted">(du)</span>' : ''}</span>${m === S.email ? '' : `<button type="button" class="btn small danger" data-act="roleadmindel" data-id="${esc(m)}">Entfernen</button>`}</div>`).join('')}
+    <form class="row f" data-form="roleadmin" style="flex-direction:row;flex-wrap:nowrap"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail für neuen Admin" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><button class="btn small primary" type="submit">Admin hinzufügen</button></form></div>`;
+  const fin = roles.filter(([,r]) => r.finanzen).sort((a,b) => a[0].localeCompare(b[0]));
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Finanzen (ganzer Verein)</b><span class="small muted">Schatzmeister buchen und laden Belege hoch, Kassenprüfer sehen alles, ändern aber nichts. Admins haben immer Zugriff.</span>
+    ${fin.map(([m,r]) => `<div class="row between"><span style="overflow-wrap:anywhere"><span class="pill ${r.finanzen === 'schreiben' ? 'p-spiel' : 'p-training'}">${finName(r.finanzen)}</span> ${esc(m)}</span><button type="button" class="btn small danger" data-act="rolefindel" data-id="${esc(m)}" aria-label="${esc(m)} entfernen">×</button></div>`).join('')}
+    <form class="f" data-form="rolefin" style="flex-direction:row;flex-wrap:wrap;gap:6px"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail" style="flex:1 1 180px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><select name="role" aria-label="Rolle" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)">${FIN_ROLES.map(([k,l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn small primary" type="submit">Zuordnen</button></form></div>`;
+  teamList().forEach(t => {
+    const members = roles.map(([m,r]) => { const k = TEAM_ROLES.find(([k]) => r[k].includes(t.id)); return k ? {m, k:k[0], l:k[1]} : null; }).filter(Boolean)
+      .sort((a,b) => TEAM_ROLES.findIndex(x => x[0] === a.k) - TEAM_ROLES.findIndex(x => x[0] === b.k) || a.m.localeCompare(b.m));
+    const kaderLogins = Object.entries(S.players).filter(([,p]) => (p.teams||[]).includes(t.id)).map(([id,p]) => ({p, mails:(S.contacts[id] && S.contacts[id].loginEmails) || []}));
+    const mitLogin = kaderLogins.filter(x => x.mails.length);
+    const ohne = kaderLogins.filter(x => !x.mails.length && x.p.status !== 'inaktiv');
+    h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;border-left:4px solid ${esc(t.farbe||'#888')}"><b>${esc(t.name)}</b>
+      ${members.length ? members.map(x => `<div class="row between"><span style="overflow-wrap:anywhere"><span class="pill ${x.k==='trainer'?'p-spiel':x.k==='betreuer'?'p-event':'p-training'}">${esc(x.l)}</span> ${esc(x.m)}</span><button type="button" class="btn small danger" data-act="roleteamdel" data-id="${esc(x.m)}" data-team="${esc(t.id)}" aria-label="${esc(x.m)} entfernen">×</button></div>`).join('') : '<span class="small muted">Noch keine Trainer, Betreuer oder Helfer.</span>'}
+      <form class="f" data-form="roleteam" data-team="${esc(t.id)}" style="flex-direction:row;flex-wrap:wrap;gap:6px"><input name="mail" type="email" required placeholder="E-Mail" aria-label="E-Mail" style="flex:1 1 180px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><select name="role" aria-label="Rolle" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)">${TEAM_ROLES.map(([k,l]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn small primary" type="submit">Zuordnen</button></form>
+      <span class="small muted">Spieler/Eltern mit App-Zugang: ${mitLogin.length} von ${kaderLogins.length}${ohne.length ? ` · ohne Login-E-Mail: ${esc(ohne.slice(0,6).map(x => pName(x.p)).join(', '))}${ohne.length > 6 ? ' …' : ''}` : ''}</span></div>`;
+  });
+  if(legacy.length) h += `<div class="card pad small"><b>Ohne Mannschaft</b> (alte Trainer-Zugänge, bitte einer Mannschaft zuordnen oder entfernen): ${esc(legacy.join(', '))}</div>`;
+  return h;
+}
+function viewSettings(){
+  const c = S.club; const m = me();
+  let h = back + `<h2 style="font-size:24px">Einstellungen</h2>`;
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>${S.isStaff ? 'Das bin ich' : 'Ausgewählter Spieler'}</b><span class="small muted">Bestimmt, welche Termine unter „Meine“ erscheinen.</span><div class="row"><span>${m ? esc(pName(m)) : 'Nicht gewählt'}</span><button type="button" class="btn small" data-act="whoami">Ändern</button></div></div>`;
+  h += pushCard(false);
+  if(S.isAdmin){
+    h += `<form class="card pad f" data-form="club"><b>Verein</b>
+      <div class="fld"><label for="cName">Vereinsname (kurz)</label><input id="cName" name="name" value="${esc(c.name)}" required></div>
+      <div class="fld"><label for="cKeys">Stichworte für eigene Teams (Heim/Auswärts-Erkennung beim Import)</label><input id="cKeys" name="heimKeys" value="${esc(c.heimKeys)}"><span class="small muted">Komma-getrennt. Steht eines davon im Heimteam, gilt das Spiel als Heimspiel.</span></div>
+      <div class="f2"><div class="fld"><label for="cTh">Treff vor Heimspiel (Min.)</label><input id="cTh" name="treffHeim" type="number" min="0" max="240" value="${esc(c.treffHeim)}"></div>
+      <div class="fld"><label for="cTa">Treff vor Auswärtsspiel (Min.)</label><input id="cTa" name="treffAus" type="number" min="0" max="300" value="${esc(c.treffAus)}"></div></div>
+      <b style="margin-top:6px">Standard-Erinnerungen</b><span class="small muted">Gilt für alle Termine ohne eigenen Zeitpunkt. Trainer können ihn pro Termin ändern.</span>
+      <div class="f2"><div class="fld"><label for="cRsT">Spiele: Tage vorher</label><input id="cRsT" name="remSpielTage" type="number" min="0" max="14" value="${esc(c.remSpielTage)}"></div><div class="fld"><label for="cRsZ">Spiele: Uhrzeit</label><input id="cRsZ" name="remSpielZeit" type="time" value="${esc(c.remSpielZeit)}"></div></div>
+      <div class="fld"><label for="cRtS">Training: Stunden vor Beginn</label><input id="cRtS" name="remTrainingStd" type="number" min="0" max="72" value="${esc(c.remTrainingStd)}"></div>
+      <div class="f2"><div class="fld"><label for="cReT">Sonstige: Tage vorher</label><input id="cReT" name="remEventTage" type="number" min="0" max="14" value="${esc(c.remEventTage)}"></div><div class="fld"><label for="cReZ">Sonstige: Uhrzeit</label><input id="cReZ" name="remEventZeit" type="time" value="${esc(c.remEventZeit)}"></div></div>
+      ${S.isAdmin ? `<div class="fld"><label for="cVap">Web-Push-Schlüssel (Firebase → Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate)</label><input id="cVap" name="vapidKey" value="${esc(c.vapidKey||'')}" placeholder="B…" autocomplete="off"></div>` : ''}
+      <button class="btn primary" type="submit">Speichern</button></form>`;
+  }
+  h += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Konto</b><span class="small muted">Angemeldet als ${esc(S.email)} · ${esc(roleLabel())}</span><div><button type="button" class="btn" data-act="logout">Abmelden</button></div></div>`;
+  return h;
+}
+
+/* ---------- Sheets ---------- */
+function openSheet(type, id, extra){ S.sheet = {type, id, extra}; renderSheet(); }
+function closeSheet(){ S.sheet = null; $('#sheetRoot').innerHTML = ''; }
+function sheetWrap(title, body){ return `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button type="button" class="x" data-act="close" aria-label="Schließen">×</button></div><div class="sheet-b">${body}</div></div></div>`; }
+function renderSheet(liveOnly){
+  const sh = S.sheet; if(!sh) return;
+  if(liveOnly && !['event','player','aemter'].includes(sh.type)) return;
+  const root = $('#sheetRoot'); const body = root.querySelector('.sheet-b'); const st = body ? body.scrollTop : 0;
+  let html = '';
+  if(sh.type === 'event') html = sheetEvent(sh.id);
+  else if(sh.type === 'evform') html = sheetEvForm(sh.id, sh.extra);
+  else if(sh.type === 'player') html = sheetPlayer(sh.id);
+  else if(sh.type === 'pform') html = sheetPForm(sh.id);
+  else if(sh.type === 'tform') html = sheetTForm(sh.id);
+  else if(sh.type === 'serie') html = sheetSerie(sh.id);
+  else if(sh.type === 'whoami') html = sheetWho();
+  else if(sh.type === 'aemter') html = sheetAemter(sh.id);
+  else if(sh.type === 'aform') html = sheetAForm(sh.id, sh.extra && sh.extra.aid);
+  else if(sh.type === 'fin'){ const x = FIN && FIN.sheet(sh.id, sh.extra); html = x ? sheetWrap(x[0], x[1]) : ''; }
+  if(!html){ closeSheet(); return; }
+  root.innerHTML = html;
+  const nb = root.querySelector('.sheet-b'); if(nb && body) nb.scrollTop = st;
+}
+function rsvpButtons(eid, pid, s, big){
+  if(big) return `<div class="rsvp"><button type="button" class="${s==='y'?'on-y':''}" data-act="att" data-e="${esc(eid)}" data-p="${esc(pid)}" data-s="y">Zusage</button><button type="button" class="${s==='m'?'on-m':''}" data-act="att" data-e="${esc(eid)}" data-p="${esc(pid)}" data-s="m">Unsicher</button><button type="button" class="${s==='n'?'on-n':''}" data-act="att" data-e="${esc(eid)}" data-p="${esc(pid)}" data-s="n">Absage</button></div>`;
+  return `<span class="mini"><button type="button" class="${s==='y'?'on-y':''}" data-act="att" data-e="${esc(eid)}" data-p="${esc(pid)}" data-s="y" aria-label="Zusage">✓</button><button type="button" class="${s==='m'?'on-m':''}" data-act="att" data-e="${esc(eid)}" data-p="${esc(pid)}" data-s="m" aria-label="Unsicher">?</button><button type="button" class="${s==='n'?'on-n':''}" data-act="att" data-e="${esc(eid)}" data-p="${esc(pid)}" data-s="n" aria-label="Absage">✗</button></span>`;
+}
+function sheetEvent(id){
+  const e0 = S.events[id]; if(!e0) return ''; const e = {id, ...e0};
+  const a = attOf(id); const m = me(); const ps = eventPlayers(e); const c = counts(e);
+  const mineIds = (S.isStaff ? (S.meId ? [S.meId] : []) : S.myPlayers).filter(pid => S.players[pid] && relevantFor(e, S.players[pid]));
+  let b = `<div class="row" style="gap:6px"><span class="pill p-${esc(e.typ)}">${esc(typLabel(e))}</span>${evTeams(e).map(tchip).join('')}${e.status==='abgesagt' ? '<span class="pill p-cancel">Abgesagt</span>' : ''}</div>`;
+  b += `<dl class="kv"><dt>Datum</dt><dd>${esc(longDate(e.datum))}${lastDay(e) > e.datum ? ' bis '+esc(longDate(e.bis)) : ''}</dd>${e.zeit || !isClubEvent(e) ? `<dt>Zeit</dt><dd>${esc(e.zeit ? e.zeit+(e.ende?'–'+e.ende:'')+' Uhr' : 'offen')}</dd>` : ''}${e.vorschlag ? '<dt>Status</dt><dd>Vorschlag, noch nicht bestätigt</dd>' : ''}${e.zustaendig ? `<dt>Zuständig</dt><dd>${esc(e.zustaendig)}</dd>` : ''}${e.treff ? `<dt>Treffpunkt</dt><dd><b>${esc(e.treff)} Uhr</b></dd>` : ''}${e.ort ? `<dt>Ort</dt><dd>${esc(e.ort)} · <a href="${esc(mapsLink(e.ort))}" target="_blank" rel="noopener">Karte</a></dd>` : ''}${e.typ==='spiel' ? `<dt>Gegner</dt><dd>${esc(e.gegner||'offen')} (${e.heim?'Heim':'Auswärts'})</dd>` : ''}${e.wettbewerb ? `<dt>Wettbewerb</dt><dd>${esc(e.wettbewerb)}</dd>` : ''}${e.ergebnis ? `<dt>Ergebnis</dt><dd><b>${esc(e.ergebnis)}</b></dd>` : ''}${e.notiz ? `<dt>Info</dt><dd style="white-space:pre-wrap">${esc(e.notiz)}</dd>` : ''}<dt>Erinnerung</dt><dd class="small">${esc(remInfo(e))}</dd><dt>Quelle</dt><dd class="small muted">${esc(e.quelle === 'fussball.de' ? 'fussball.de-Import' : e.quelle === 'serie' ? 'Trainingsserie' : e.quelle === 'vereinskalender' ? 'Vereinskalender' : 'manuell angelegt')}</dd></dl>`;
+  if(mineIds.length && e.status !== 'abgesagt'){
+    b += mineIds.map(pid => { const mine = a[pid] || {}; return `<div class="card pad hl" style="display:flex;flex-direction:column;gap:8px"><b>${mineIds.length > 1 || pid !== S.meId ? 'Rückmeldung für ' + esc(pName(S.players[pid])) : 'Deine Rückmeldung'}</b>${rsvpButtons(id, pid, mine.s, true)}
+      ${mine.s === 'n' || mine.s === 'm' ? `<div class="fld"><label for="attReason-${esc(pid)}">Grund (optional)</label><input id="attReason-${esc(pid)}" value="${esc(mine.r||'')}" placeholder="z. B. krank, Schule, Urlaub" data-reason-e="${esc(id)}" data-reason-p="${esc(pid)}"></div>` : ''}</div>`; }).join('');
+  }
+  if(!isClubEvent(e)){
+  b += `<div class="card pad"><div class="row between" style="margin-bottom:4px"><b>Rückmeldungen</b><span class="small"><span style="color:var(--ok)">✓ ${c.y}</span> · <span style="color:var(--no)">✗ ${c.n}</span> · <span style="color:var(--maybe)">? ${c.m}</span> · offen ${c.o}</span></div>`;
+  if(!ps.length) b += `<div class="small muted">Diesen Mannschaften sind noch keine Spieler zugeordnet.</div>`;
+  b += ps.map(p => { const v = a[p.id] || {}; return `<div class="att"><div><span${p.id===S.meId?' style="font-weight:700"':''}>${esc(pName(p))}</span>${STAFF.includes(p.rolle) ? ` <span class="small muted">${esc(p.rolle)}</span>` : ''}${v.r ? `<div class="small muted">${esc(v.r)}</div>` : ''}</div>${canManage(evTeams(e)) ? rsvpButtons(id, p.id, v.s, false) : `<span class="pill p-${v.s==='y'?'y':v.s==='n'?'n':v.s==='m'?'m':'o'}">${v.s==='y'?'Zu':v.s==='n'?'Ab':v.s==='m'?'?':'offen'}</span>`}</div>`; }).join('');
+  b += `</div>`;
+  const dienste = e.dienste || [];
+  if(dienste.length || canManage(evTeams(e))){
+    b += `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><b>Dienste</b>${dienste.length ? dienste.map((d,i) => `<div class="row between"><span>${esc(d.name)}: <b>${esc(pName(S.players[d.pid]))}</b></span>${S.canEdit ? `<button type="button" class="btn small" data-act="dienstdel" data-id="${esc(id)}" data-i="${i}">Entfernen</button>` : ''}</div>`).join('') : '<span class="small muted">Noch keine Dienste eingeteilt.</span>'}
+    ${canManage(evTeams(e)) ? `<div class="f2"><select id="dName" aria-label="Dienst">${DIENSTE.map(d => `<option>${esc(d)}</option>`).join('')}</select><select id="dPid" aria-label="Person">${ps.map(p => `<option value="${esc(p.id)}">${esc(pName(p))}</option>`).join('')}</select></div><button type="button" class="btn small" data-act="dienstadd" data-id="${esc(id)}" ${ps.length?'':'disabled'}>Dienst einteilen</button>` : ''}</div>`;
+  }
+  }
+  b += `<div class="row"><button type="button" class="btn" data-act="ics1" data-id="${esc(id)}">In meinen Kalender (.ics)</button></div>`;
+  if(canManage(evTeams(e))){
+    b += `<div class="row"><button type="button" class="btn primary" data-act="evedit" data-id="${esc(id)}">Bearbeiten</button><button type="button" class="btn" data-act="evcancel" data-id="${esc(id)}">${e.status==='abgesagt'?'Wieder ansetzen':'Absagen'}</button><button type="button" class="btn" data-act="evcopy" data-id="${esc(id)}">Kopieren</button><button type="button" class="btn danger" data-act="evdel" data-id="${esc(id)}">Löschen</button>${e.serieId ? `<button type="button" class="btn danger" data-act="seriedel" data-id="${esc(id)}">Serie ab hier löschen</button>` : ''}</div>`;
+  }
+  return sheetWrap(evTitle(e), b);
+}
+function teamChecks(name, sel, hintGeb){
+  return `<div class="checks">${teamList().filter(t => canManage([t.id]) || sel.includes(t.id)).map(t => { const f = hintGeb ? teamFit(t, hintGeb) : null; const lock = !canManage([t.id]); return `<label${lock ? ' title="Nur Trainer/Betreuer dieser Mannschaft können das ändern"' : ''}><input type="checkbox" name="${name}" value="${esc(t.id)}" ${sel.includes(t.id)?'checked':''} ${lock ? 'disabled' : ''}>${esc(t.name)}${f && f.lvl !== 'ok' ? ` <span class="warn">(${esc(f.txt)})</span>` : ''}</label>`; }).join('')}</div>`;
+}
+function sheetEvForm(id, extra){
+  const e = id ? clone(S.events[id]) : {typ:(extra&&extra.typ)||(CLUB_GROUPS[S.f.team] ? 'event' : 'training'), teams: (extra&&extra.teams) || (S.f.team ? [S.f.team] : (me() ? (me().teams||[]).slice(0,1) : [])), datum: todayStr(), zeit:'', ende:'', treff:'', ort:'', gegner:'', heim:true, wettbewerb:'', titel:'', notiz:'', ergebnis:'', status:'geplant', quelle:'manuell'};
+  if(extra && extra.copyOf){ Object.assign(e, clone(S.events[extra.copyOf])); delete e.extId; delete e.serieId; delete e.remSent; delete e.remSentAt; e.quelle = 'manuell'; e.ergebnis = ''; e.dienste = []; }
+  if(extra && extra.draft){ Object.keys(extra.draft).forEach(k => { if(extra.draft[k] !== '' || k === 'teams') e[k] = extra.draft[k]; }); const rm = extra.draft.remMode; if(rm){ e.remOff = rm === 'off'; e.remManual = rm === 'manual'; } }
+  const typ = e.typ;
+  const b = `<form class="f" data-form="event" data-id="${esc(id||'')}">
+    <div class="seg" role="group" aria-label="Art">${[['training','Training'],['spiel','Spiel'],['event','Sonstiges']].map(([v,l]) => `<button type="button" data-act="evtyp" data-v="${v}" aria-pressed="${typ===v}">${l}</button>`).join('')}</div>
+    <input type="hidden" name="typ" value="${esc(typ)}">
+    <div class="fld"><span class="lbl">Mannschaften${typ === 'event' ? ' oder Bereich' : ''}</span>${teamChecks('teams', e.teams||[])}${typ === 'event' && (S.isAdmin || (e.teams||[]).some(t => CLUB_GROUPS[t])) ? `<div class="checks">${Object.entries(CLUB_GROUPS).map(([k,g]) => `<label><input type="checkbox" name="teams" value="${k}" ${(e.teams||[]).includes(k)?'checked':''} ${S.isAdmin?'':'disabled'}>${esc(g.name)}</label>`).join('')}</div>` : ''}</div>
+    ${typ === 'spiel' ? `<div class="f2"><div class="fld"><label for="eGeg">Gegner</label><input id="eGeg" name="gegner" value="${esc(e.gegner)}" required></div><div class="fld"><label for="eHeim">Heim/Auswärts</label><select id="eHeim" name="heim"><option value="1" ${e.heim?'selected':''}>Heimspiel</option><option value="0" ${!e.heim?'selected':''}>Auswärtsspiel</option></select></div></div>
+      <div class="fld"><label for="eWett">Wettbewerb</label><input id="eWett" name="wettbewerb" value="${esc(e.wettbewerb)}" placeholder="z. B. Kreisoberliga, Kreispokal, Testspiel"></div>`
+    : `<div class="fld"><label for="eTitel">Titel</label><input id="eTitel" name="titel" value="${esc(e.titel)}" placeholder="${typ==='training'?'Training':'z. B. Mannschaftsabend, Hallenturnier'}"></div>`}
+    <div class="f2"><div class="fld"><label for="eDat">Datum</label><input id="eDat" name="datum" type="date" value="${esc(e.datum)}" required></div><div class="fld"><label for="eZeit">Beginn</label><input id="eZeit" name="zeit" type="time" value="${esc(e.zeit)}"></div></div>
+    <div class="f2"><div class="fld"><label for="eEnde">Ende</label><input id="eEnde" name="ende" type="time" value="${esc(e.ende)}"></div><div class="fld"><label for="eTreff">Treffpunkt (Uhrzeit)</label><input id="eTreff" name="treff" type="time" value="${esc(e.treff)}"></div></div>
+    ${typ === 'event' ? `<div class="f2"><div class="fld"><label for="eBis">Letzter Tag (bei mehreren Tagen)</label><input id="eBis" name="bis" type="date" value="${esc(e.bis||'')}"></div><div class="fld"><label for="eZust">Zuständig</label><input id="eZust" name="zustaendig" value="${esc(e.zustaendig||'')}"></div></div>
+    <div class="checks"><label><input type="checkbox" name="vorschlag" value="1" ${e.vorschlag?'checked':''}>Vorschlag, noch nicht bestätigt</label></div>` : ''}
+    <div class="fld"><label for="eOrt">Ort</label><input id="eOrt" name="ort" value="${esc(e.ort)}" placeholder="z. B. Sportplatz Oberwiera"></div>
+    ${typ === 'spiel' ? `<div class="fld"><label for="eErg">Ergebnis</label><input id="eErg" name="ergebnis" value="${esc(e.ergebnis)}" placeholder="z. B. 3:1"></div>` : ''}
+    <div class="fld"><label for="eRemMode">Erinnerung aufs Handy</label>
+      <div class="f2"><select id="eRemMode" name="remMode"><option value="auto" ${!e.remOff && !e.remManual ? 'selected' : ''}>Automatisch</option><option value="manual" ${!e.remOff && e.remManual ? 'selected' : ''}>Eigener Zeitpunkt</option><option value="off" ${e.remOff ? 'selected' : ''}>Keine Erinnerung</option></select>
+      <input id="eRem" name="rem" type="datetime-local" aria-label="Erinnerungszeitpunkt" value="${esc(e.remManual && e.rem ? e.rem : defaultRem(e, S.club))}" ${!e.remOff && e.remManual ? '' : 'disabled'}></div>
+      <span class="small muted" id="remPreview">${e.remOff ? 'Für diesen Termin wird nicht erinnert.' : e.remManual ? 'Individueller Zeitpunkt.' : 'Nach Vereinsstandard: ' + esc(fmtRem(defaultRem(e, S.club)))}</span></div>
+    <div class="fld"><label for="eNotiz">Info für die Mannschaft</label><textarea id="eNotiz" name="notiz" placeholder="z. B. schwarze Stutzen mitbringen">${esc(e.notiz)}</textarea></div>
+    <button class="btn primary" type="submit">Speichern</button></form>`;
+  return sheetWrap(id ? 'Termin bearbeiten' : 'Neuer Termin', b);
+}
+function sheetPlayer(id){
+  const p0 = S.players[id]; if(!p0) return ''; const p = {id,...p0}; const c = S.contacts[id] || {};
+  const age = ageOn(p.geb); const t0 = todayStr(); const from = addDays(t0, -90);
+  const evs = Object.entries(S.events).map(([eid,e]) => ({id:eid,...e})).filter(e => relevantFor(e, p) && e.datum < t0 && e.datum >= from && e.status !== 'abgesagt');
+  const y = evs.filter(e => attOf(e.id)[id]?.s === 'y').length;
+  const fits = (p.teams||[]).map(t => ({t, f:teamFit(S.teams[t], p.geb)})).filter(x => x.f);
+  const showC = canManage(p.teams) || (S.isAdmin);
+  let b = `<div class="row" style="gap:5px">${(p.teams||[]).map(tchip).join('')}<span class="pill p-training">${esc(p.rolle||'Spieler')}</span>${p.status==='inaktiv'?'<span class="pill p-o">inaktiv</span>':''}</div>`;
+  b += `<dl class="kv">${p.geb ? `<dt>Geburtstag</dt><dd>${esc(p.geb.split('-').reverse().join('.'))} (${age} Jahre)</dd>` : ''}${p.nummer ? `<dt>Rückennr.</dt><dd>${esc(p.nummer)}</dd>` : ''}
+    ${showC && c.tel ? `<dt>Telefon</dt><dd><a href="tel:${esc(c.tel.replace(/[^\d+]/g,''))}">${esc(c.tel)}</a></dd>` : ''}${showC && c.mail ? `<dt>E-Mail</dt><dd><a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></dd>` : ''}
+    ${showC && (c.eltern || c.elternTel || c.elternMail) ? `<dt>Eltern</dt><dd>${esc(c.eltern||'')}${c.elternTel ? '<br><a href="tel:'+esc(c.elternTel.replace(/[^\d+]/g,''))+'">'+esc(c.elternTel)+'</a>' : ''}${c.elternMail ? '<br><a href="mailto:'+esc(c.elternMail)+'">'+esc(c.elternMail)+'</a>' : ''}</dd>` : ''}
+    ${showC && (c.loginEmails||[]).length ? `<dt>App-Zugang</dt><dd>${esc(c.loginEmails.join(', '))}</dd>` : ''}${showC && !(c.loginEmails||[]).length ? `<dt>App-Zugang</dt><dd class="warn">keine Login-E-Mail hinterlegt</dd>` : ''}
+    ${p.notiz && showC ? `<dt>Notiz</dt><dd style="white-space:pre-wrap">${esc(p.notiz)}</dd>` : ''}
+    <dt>Beteiligung</dt><dd>${evs.length ? `${y} von ${evs.length} Terminen zugesagt (90 Tage)` : 'noch keine Termine'}</dd></dl>`;
+  const rollen = myAemter(id); if(rollen.length) b += `<div class="small"><span class="lbl">Rollen</span> ${rollen.map(x => esc(x.a.name + (x.vertr ? ' (Vertretung)' : '')) + ' ' + tchip(x.tid)).join(' · ')}</div>`;
+  if(fits.length) b += `<div class="small">${fits.map(x => `<div>${esc(S.teams[x.t]?.name||'')}: <span class="${x.f.lvl==='warn'?'warn':'muted'}">${esc(x.f.txt)}</span></div>`).join('')}</div>`;
+  b += `<div class="row">${S.isStaff || S.myPlayers.includes(id) ? `<button type="button" class="btn ${S.meId===id?'':'primary'}" data-act="setme" data-id="${esc(id)}">${S.meId===id ? 'Ausgewählt' : (S.isStaff ? 'Das bin ich' : 'Auswählen')}</button>` : ''}${canManage(p.teams) ? `<button type="button" class="btn" data-act="pinvite" data-id="${esc(id)}">Einladung kopieren</button><button type="button" class="btn" data-act="pedit" data-id="${esc(id)}">Bearbeiten</button>${canManageAll(p.teams) ? `<button type="button" class="btn danger" data-act="pdel" data-id="${esc(id)}">Löschen</button>` : ''}` : ''}</div>`;
+  if(canManage(p.teams)) b += `<div class="small muted">„Einladung kopieren“ erzeugt einen Text mit Link und Login-E-Mail zum Weiterleiten per WhatsApp oder Mail.</div>`;
+  return sheetWrap(pName(p), b);
+}
+function sheetPForm(id){
+  const p = id ? clone(S.players[id]) : {vorname:'', name:'', geb:'', teams: S.pf.team ? [S.pf.team] : [], rolle:'Spieler', nummer:'', status:'aktiv', notiz:''};
+  const c = id ? clone(S.contacts[id] || {}) : {};
+  const minor = p.geb && ageOn(p.geb) < 18;
+  const b = `<form class="f" data-form="player" data-id="${esc(id||'')}">
+    <div class="f2"><div class="fld"><label for="pV">Vorname</label><input id="pV" name="vorname" value="${esc(p.vorname)}" required autocomplete="off"></div><div class="fld"><label for="pN">Name</label><input id="pN" name="name" value="${esc(p.name)}" required autocomplete="off"></div></div>
+    <div class="f2"><div class="fld"><label for="pG">Geburtstag</label><input id="pG" name="geb" type="date" value="${esc(p.geb)}"></div><div class="fld"><label for="pNr">Rückennummer</label><input id="pNr" name="nummer" inputmode="numeric" value="${esc(p.nummer)}"></div></div>
+    <div class="fld" id="pTeamsFld"><span class="lbl">Mannschaften (Mehrfachauswahl)</span>${teamChecks('teams', p.teams||[], p.geb)}<span class="small muted" id="pSuggest">${p.geb && suggestTeam(S.teams, p.geb) ? 'Laut Jahrgang: '+esc(S.teams[suggestTeam(S.teams, p.geb)].name) : ''}</span></div>
+    <div class="f2"><div class="fld"><label for="pR">Rolle</label><select id="pR" name="rolle">${ROLES.map(r => `<option ${p.rolle===r?'selected':''}>${r}</option>`).join('')}</select></div><div class="fld"><label for="pS">Status</label><select id="pS" name="status"><option value="aktiv" ${p.status!=='inaktiv'?'selected':''}>aktiv</option><option value="inaktiv" ${p.status==='inaktiv'?'selected':''}>inaktiv / pausiert</option></select></div></div>
+    <b style="margin-top:4px">Kontakt <span class="small muted" style="font-weight:400">nur für Trainer sichtbar</span></b>
+    <div class="f2"><div class="fld"><label for="pT">Telefon</label><input id="pT" name="tel" type="tel" value="${esc(c.tel||'')}"></div><div class="fld"><label for="pM">E-Mail</label><input id="pM" name="mail" type="email" value="${esc(c.mail||'')}"></div></div>
+    <div class="fld"><label for="pLog">Login-E-Mails für die App</label><input id="pLog" name="loginEmails" value="${esc((c.loginEmails||[]).join(', '))}" placeholder="spieler@mail.de, mutter@mail.de"><span class="small muted">Wer sich mit einer dieser Adressen anmeldet, sieht die Termine dieses Spielers und kann zu- oder absagen. Bei Jugendspielern auch die Eltern eintragen.</span></div>
+    <details class="help" ${minor || c.eltern ? 'open' : ''}><summary>Erziehungsberechtigte</summary><div class="f" style="margin-top:8px"><div class="fld"><label for="pEl">Name</label><input id="pEl" name="eltern" value="${esc(c.eltern||'')}"></div><div class="f2"><div class="fld"><label for="pElT">Telefon</label><input id="pElT" name="elternTel" type="tel" value="${esc(c.elternTel||'')}"></div><div class="fld"><label for="pElM">E-Mail</label><input id="pElM" name="elternMail" type="email" value="${esc(c.elternMail||'')}"></div></div></div></details>
+    <div class="fld"><label for="pNo">Notiz (nur Trainer)</label><textarea id="pNo" name="notiz" placeholder="z. B. Spielberechtigung beantragt, Allergie Bienen">${esc(p.notiz||'')}</textarea></div>
+    <button class="btn primary" type="submit">Speichern</button></form>`;
+  return sheetWrap(id ? 'Person bearbeiten' : 'Neue Person', b);
+}
+function sheetTForm(id){
+  const t = id ? clone(S.teams[id]) : {name:'', kurz:'', farbe:'#3d6b8f', order:teamList().length+1, trainer:'', fbUrl:'', training:[]};
+  const tr = (t.training || []).concat([{},{},{}]).slice(0, 3);
+  const b = `<form class="f" data-form="team" data-id="${esc(id||'')}">
+    <div class="f2"><div class="fld"><label for="tN">Name</label><input id="tN" name="name" value="${esc(t.name)}" required></div><div class="fld"><label for="tK">Kurzname</label><input id="tK" name="kurz" value="${esc(t.kurz)}" maxlength="10"></div></div>
+    <div class="f3"><div class="fld"><label for="tU">Altersklasse U</label><input id="tU" name="u" type="number" min="6" max="23" value="${esc(t.u||'')}" placeholder="z. B. 15"></div><div class="fld"><label for="tAb">Mindestalter</label><input id="tAb" name="ab" type="number" min="0" max="60" value="${esc(t.ab||'')}" placeholder="z. B. 32"></div><div class="fld"><label for="tF">Farbe</label><input id="tF" name="farbe" type="color" value="${esc(t.farbe||'#3d6b8f')}" style="height:42px;padding:4px"></div></div>
+    <div class="fld"><label for="tT">Trainer / Ansprechpartner</label><input id="tT" name="trainer" value="${esc(t.trainer||'')}"></div>
+    <div class="fld"><label for="tFb">Link zur Mannschaftsseite auf fussball.de</label><input id="tFb" name="fbUrl" type="url" value="${esc(t.fbUrl||'')}" placeholder="https://www.fussball.de/mannschaft/…"></div>
+    <span class="lbl">Feste Trainingszeiten</span>
+    ${tr.map((x,i) => `<div class="f3" style="grid-template-columns:1.1fr 1fr 1fr"><select name="tag${i}" aria-label="Wochentag ${i+1}"><option value="">–</option>${[1,2,3,4,5,6,0].map(d => `<option value="${d}" ${String(x.tag)===String(d)?'selected':''}>${WDL[d]}</option>`).join('')}</select><input name="von${i}" type="time" value="${esc(x.von||'')}" aria-label="von"><input name="bis${i}" type="time" value="${esc(x.bis||'')}" aria-label="bis"><input name="ort${i}" value="${esc(x.ort||'')}" placeholder="Ort (optional)" aria-label="Ort" style="grid-column:1/-1"></div>`).join('')}
+    <button class="btn primary" type="submit">Speichern</button>${id && S.isAdmin ? `<button type="button" class="btn danger" data-act="teamdel" data-id="${esc(id)}">Mannschaft löschen</button>` : ''}</form>`;
+  return sheetWrap(id ? t.name + ' bearbeiten' : 'Neue Mannschaft', b);
+}
+function sheetSerie(teamId){
+  const t = S.teams[teamId]; if(!t) return '';
+  const s = seasonStart(); const winter = (new Date().getMonth() >= 6) ? s+'-12-13' : (s+1)+'-06-30';
+  const tr = (t.training||[]).length ? t.training : [{tag:2, von:'18:00', bis:'19:30', ort:''}];
+  const b = `<form class="f" data-form="serie" data-id="${esc(teamId)}">
+    <div class="small muted">Legt wöchentliche Trainings an. Die Zeiten kommen aus den festen Trainingszeiten der Mannschaft und lassen sich hier anpassen.</div>
+    ${tr.concat([{}]).slice(0, 3).map((x,i) => `<div class="f3" style="grid-template-columns:1.1fr 1fr 1fr"><select name="tag${i}" aria-label="Wochentag"><option value="">–</option>${[1,2,3,4,5,6,0].map(d => `<option value="${d}" ${String(x.tag)===String(d)?'selected':''}>${WDL[d]}</option>`).join('')}</select><input name="von${i}" type="time" value="${esc(x.von||'')}" aria-label="von"><input name="bis${i}" type="time" value="${esc(x.bis||'')}" aria-label="bis"><input name="ort${i}" value="${esc(x.ort||'')}" placeholder="Ort" aria-label="Ort" style="grid-column:1/-1"></div>`).join('')}
+    <div class="f2"><div class="fld"><label for="sV">Von</label><input id="sV" name="von" type="date" value="${todayStr()}" required></div><div class="fld"><label for="sB">Bis</label><input id="sB" name="bis" type="date" value="${winter}" required></div></div>
+    <div class="fld"><label for="sSkip">Pause / Ferien auslassen (optional)</label><div class="f2"><input id="sSkip" name="skipVon" type="date" aria-label="Pause von"><input name="skipBis" type="date" aria-label="Pause bis"></div></div>
+    <button class="btn primary" type="submit">Trainings anlegen</button></form>`;
+  return sheetWrap('Trainings · ' + t.name, b);
+}
+function sheetWho(){
+  const ps = Object.entries(S.players).map(([id,p]) => ({id,...p})).filter(p => p.status !== 'inaktiv' && (S.isStaff || S.myPlayers.includes(p.id))).sort((a,b) => a.name.localeCompare(b.name) || a.vorname.localeCompare(b.vorname));
+  const b = `<div class="small muted">Wähle deinen Namen. Danach zeigt „Meine“ nur Termine deiner Mannschaften. Die Auswahl gilt auf diesem Gerät.</div>
+    <input class="search" id="whoQ" type="search" placeholder="Name suchen" aria-label="Name suchen">
+    <div class="list" id="whoList">${ps.map(p => `<button type="button" class="prow" data-act="setme" data-id="${esc(p.id)}" data-name="${esc(pName(p).toLowerCase())}"><div class="ava" style="--tc:${esc(firstTeamColor(p.teams))}">${esc(((p.vorname||'')[0]||'')+((p.name||'')[0]||''))}</div><div><div class="pname">${esc(pName(p))}</div><div>${(p.teams||[]).map(tchip).join(' ')}</div></div><span>${S.meId===p.id?'✓':''}</span></button>`).join('') || '<div class="empty">Noch keine Spieler angelegt.</div>'}</div>
+    ${S.meId && S.isStaff ? `<button type="button" class="btn" data-act="setme" data-id="">Auswahl entfernen</button>` : ''}`;
+  return sheetWrap('Wer bist du?', b);
+}
+function askConfirm(text, yesLabel, fn){
+  $('#confirmRoot').innerHTML = `<div class="scrim" style="z-index:30;align-items:center"><div class="sheet" role="alertdialog" aria-modal="true" style="max-width:420px;border-radius:16px"><div class="sheet-b"><div>${esc(text)}</div><div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="cfNo">Abbrechen</button><button type="button" class="btn danger" id="cfYes">${esc(yesLabel)}</button></div></div></div></div>`;
+  $('#cfNo').onclick = () => $('#confirmRoot').innerHTML = '';
+  $('#cfYes').onclick = async () => { $('#confirmRoot').innerHTML = ''; try { await fn(); } catch(e){ toast(errMsg(e)); } };
+  $('#cfNo').focus();
+}
+async function copyText(txt, okMsg){
+  try { await navigator.clipboard.writeText(txt); toast(okMsg || 'Kopiert.'); }
+  catch(e){ $('#confirmRoot').innerHTML = `<div class="scrim" style="z-index:30;align-items:center"><div class="sheet" style="max-width:520px;border-radius:16px"><div class="sheet-b"><div class="small">Kopieren ist hier gesperrt. Text markieren und manuell kopieren:</div><textarea id="cpT" rows="8" style="width:100%">${esc(txt)}</textarea><button type="button" class="btn" id="cpX">Schließen</button></div></div></div>`; $('#cpX').onclick = () => $('#confirmRoot').innerHTML = ''; const t = $('#cpT'); t.focus(); t.select(); }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', async ev => {
+  const nb = ev.target.closest('[data-nav]');
+  if(nb){ S.view = nb.dataset.nav; S.sub = null; try { history.replaceState(null, '', '#'+S.view); } catch(e){} render(); $('#main').scrollTop = 0; return; }
+  const el = ev.target.closest('[data-act]'); if(!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if(act === 'scrim'){ if(ev.target === el) closeSheet(); return; }
+  try {
+    switch(act){
+      case 'close': closeSheet(); break;
+      case 'scope': S.f.scope = el.dataset.v; if(S.f.scope === 'meine' && !me()) openSheet('whoami'); render(); break;
+      case 'calan': S.cal.an = !!el.dataset.v; lsSet('sgso-kalender', S.cal.an ? '1' : ''); render(); break;
+      case 'calm': { const n = +el.dataset.v; S.cal.ym = n ? addMonths(S.cal.ym, n) : todayStr().slice(0,7); S.cal.day = n ? '' : todayStr(); render(); break; }
+      case 'cald': { const ds = el.dataset.v; S.cal.day = S.cal.day === ds ? '' : ds; if(ds.slice(0,7) !== S.cal.ym) S.cal.ym = ds.slice(0,7); render(); break; }
+      case 'vkdo': await doVkal(); break;
+      case 'devkopie': askConfirm('Alle Daten in Dev durch den aktuellen QA-Stand ersetzen? Eigene Änderungen und Testdaten in Dev gehen verloren. QA bleibt unverändert.', 'Ersetzen', () => devLauf('kopie', devKopie)); break;
+      case 'devtest': await devLauf('test', async () => { const t = testdaten(S.teams, todayStr()); await schreibe(t.map(x => ['set', ...x])); return `Testdaten angelegt: ${t.filter(x => x[0] === 'players').length} Personen und ${t.filter(x => x[0] === 'events').length} Termine.`; }); break;
+      case 'devtestweg': askConfirm('Alle erzeugten Testdaten in Dev löschen?', 'Löschen', () => devLauf('weg', async () => { const w = []; for(const c of ['players','contacts','events','att']) (await getDocs(collection(fs, c))).forEach(d => { if(istTest(d.id)) w.push(['weg', c, d.id]); }); await schreibe(w); return 'Testdaten gelöscht.'; })); break;
+      case 'zeit': S.f.zeit = el.dataset.v; render(); break;
+      case 'fteam': S.f.team = el.dataset.v; render(); break;
+      case 'ftyp': S.f.typ = el.dataset.v; render(); break;
+      case 'pteam': S.pf.team = el.dataset.v; render(); break;
+      case 'pinaktiv': S.pf.inaktiv = !S.pf.inaktiv; render(); break;
+      case 'ev': openSheet('event', id); break;
+      case 'evnew': openSheet('evform', null); break;
+      case 'evedit': openSheet('evform', id); break;
+      case 'evcopy': openSheet('evform', null, {copyOf:id}); break;
+      case 'evtyp': { const f = el.closest('form'); const d = formData(f); d.typ = el.dataset.v; d.heim = d.heim !== '0'; const fid = f.dataset.id || null; S.sheet = {type:'evform', id:fid, extra:{draft:d}}; renderSheet(); break; }
+      case 'evcancel': { const e = clone(S.events[id]); e.status = e.status === 'abgesagt' ? 'geplant' : 'abgesagt'; await put('events', id, e); toast(e.status === 'abgesagt' ? 'Termin abgesagt.' : 'Termin wieder angesetzt.'); renderSheet(); break; }
+      case 'evdel': askConfirm('Diesen Termin endgültig löschen? Rückmeldungen gehen verloren.', 'Löschen', async () => { await del('events', id); if(S.att[id]) await del('att', id); closeSheet(); toast('Termin gelöscht.'); }); break;
+      case 'seriedel': { const e = S.events[id]; const list = Object.entries(S.events).filter(([,x]) => x.serieId === e.serieId && x.datum >= e.datum).map(([k]) => k); askConfirm(`${list.length} Trainings dieser Serie ab ${e.datum.split('-').reverse().join('.')} löschen?`, 'Löschen', async () => { await batch(list, k => del('events', k)); closeSheet(); toast(list.length + ' Trainings gelöscht.'); }); break; }
+      case 'att': { const cur = attOf(el.dataset.e)[el.dataset.p] || {}; const s = cur.s === el.dataset.s ? '' : el.dataset.s; await setAtt(el.dataset.e, el.dataset.p, {s, r: s === 'y' || !s ? '' : (cur.r||'')}); break; }
+      case 'dienstadd': { const e = clone(S.events[id]); e.dienste = (e.dienste||[]).concat([{name:$('#dName').value, pid:$('#dPid').value}]); await put('events', id, e); renderSheet(); break; }
+      case 'dienstdel': { const e = clone(S.events[id]); e.dienste = (e.dienste||[]).filter((_,i) => i !== +el.dataset.i); await put('events', id, e); renderSheet(); break; }
+      case 'player': openSheet('player', id); break;
+      case 'pnew': openSheet('pform', null); break;
+      case 'pedit': openSheet('pform', id); break;
+      case 'pdel': askConfirm(`${pName(S.players[id])} mit Kontaktdaten löschen?`, 'Löschen', async () => { const lg = (S.contacts[id] && S.contacts[id].loginEmails) || []; await syncLogins(id, lg, []); if(S.contacts[id]) await del('contacts', id); await del('players', id); if(S.meId === id) setMe(null); closeSheet(); toast('Gelöscht.'); }); break;
+      case 'pinvite': { const p = S.players[id]; const lg = (S.contacts[id] && S.contacts[id].loginEmails) || []; if(!lg.length){ toast('Erst beim Spieler eine Login-E-Mail eintragen.'); break; }
+        await copyText(`Hallo ${p.vorname}, ab sofort findest du alle Termine von ${S.club.name || 'SGSO'} im Teamplaner: ${APP_URL}\n\nSo geht's: Link öffnen, „Mit Google anmelden“ oder „Konto anlegen“ wählen und dafür diese E-Mail verwenden: ${lg.join(' oder ')}\nDann bei jedem Termin zu- oder absagen. Tipp: Seite zum Startbildschirm hinzufügen.`, 'Einladung kopiert. Per WhatsApp oder Mail weitergeben.'); break; }
+      case 'authgoogle': { S.authMsg = ''; const prov = new GoogleAuthProvider(); prov.setCustomParameters({prompt:'select_account'}); try { await signInWithPopup(auth, prov); } catch(e){ if(e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) await signInWithRedirect(auth, prov); else { S.authMsg = authErr(e); render(); } } break; }
+      case 'authmode': S.authMode = S.authMode === 'register' ? 'login' : 'register'; S.authMsg = ''; render(); break;
+      case 'authreset': { const m = ($('#aMail') && $('#aMail').value.trim()) || ''; if(!m){ S.authMsg = 'Bitte zuerst die E-Mail-Adresse eintragen.'; render(); break; } try { await sendPasswordResetEmail(auth, m); S.authMsg = 'Link zum Zurücksetzen wurde an ' + m + ' gesendet (auch im Spam schauen).'; } catch(e){ S.authMsg = authErr(e); } S.loginEmail = m; render(); break; }
+      case 'authcheck': { if(auth.currentUser){ await auth.currentUser.reload(); S.authMsg = ''; await resolveAccess(); if(S.auth === 'verify'){ S.authMsg = 'Noch nicht bestätigt. Bitte den Link in der E-Mail öffnen.'; render(); } } break; }
+      case 'authresend': await sendVerify(auth.currentUser, true); break;
+      case 'authgoogleinstead': closeSheet(); await signOut(auth); S.authMode = 'login'; S.authMsg = 'Tipp: Mit „Mit Google anmelden“ brauchst du keine Bestätigungsmail.'; render(); break;
+      case 'authsetup': { el.disabled = true; try { await doSetup(); } catch(e){ console.error(e); S.authMsg = 'Einrichtung fehlgeschlagen. Sind die Firestore-Regeln veröffentlicht?'; render(); } break; }
+      case 'logout': closeSheet(); await pushCleanup(); pushInitDone = false; S.push = null; await signOut(auth); break;
+      case 'pushon': await enablePush(); break;
+      case 'pushlater': lsSet('sgso-push-later', '1'); render(); break;
+      case 'roleadmindel': if(id === S.email){ toast('Deine eigenen Admin-Rechte kannst du nicht entfernen.'); break; } askConfirm(`Admin-Rechte von ${id} entfernen?`, 'Entfernen', () => saveRole(id, r => { r.admin = false; })); break;
+      case 'rolefindel': askConfirm(`Finanzrechte von ${id} entfernen?`, 'Entfernen', () => saveRole(id, r => { r.finanzen = ''; })); break;
+      case 'roleteamdel': { const tid = el.dataset.team; askConfirm(`${id} aus ${S.teams[tid]?.name || tid} entfernen?`, 'Entfernen', () => saveRole(id, r => { TEAM_ROLES.forEach(([k]) => { r[k] = (r[k]||[]).filter(x => x !== tid); }); })); break; }
+      case 'ics1': { const e = S.events[id]; downloadFile('termin-' + e.datum + '.ics', toICS([{id, ...e}])); break; }
+      case 'icsme': { const evs = myUpcoming(); if(!evs.length){ toast('Keine kommenden Termine.'); break; } downloadFile('meine-termine.ics', toICS(evs)); break; }
+      case 'icsfilter': { const evs = filteredEvents(); if(!evs.length){ toast('Keine Termine in der Auswahl.'); break; } downloadFile('termine.ics', toICS(evs)); break; }
+      case 'setme': setMe(id || null); closeSheet(); toast(id ? 'Hallo ' + S.players[id].vorname + '! „Meine“ zeigt jetzt deine Termine.' : 'Auswahl entfernt.'); if(id){ S.f.scope = 'meine'; } render(); break;
+      case 'whoami': openSheet('whoami'); setTimeout(() => $('#whoQ') && $('#whoQ').focus(), 50); break;
+      case 'seedteams': await batch(Object.entries(DEFAULT_TEAMS), ([k,t]) => put('teams', k, t)); toast('Mannschaften angelegt.'); break;
+      case 'teamedit': openSheet('tform', id || null); break;
+      case 'teamdel': askConfirm(`Mannschaft „${S.teams[id].name}“ löschen? Spieler und Termine bleiben erhalten.`, 'Löschen', async () => { await del('teams', id); closeSheet(); }); break;
+      case 'teamfilter': S.view = 'termine'; S.f.team = id; S.f.scope = 'alle'; render(); break;
+      case 'teamplayers': S.view = 'spieler'; S.pf.team = id; render(); break;
+      case 'serie': openSheet('serie', id); break;
+      case 'aemter': openSheet('aemter', id); break;
+      case 'anew': openSheet('aform', id, {}); break;
+      case 'aedit': openSheet('aform', id, {aid: el.dataset.a}); break;
+      case 'adel': { const a = (S.teams[id].aemter||[]).find(x => x.id === el.dataset.a); askConfirm(`Rolle „${a ? a.name : ''}“ löschen?`, 'Löschen', async () => { const t = clone(S.teams[id]); t.aemter = (t.aemter||[]).filter(x => x.id !== el.dataset.a); await put('teams', id, t); openSheet('aemter', id); toast('Rolle gelöscht.'); }); break; }
+      case 'avorlage': { const have = new Set((S.teams[id].aemter||[]).map(a => norm(a.name))); const neu = AEMTER_VORLAGE.filter(a => !have.has(norm(a.name)));
+        if(!neu.length){ toast('Alle Rollen der Vorlage sind schon angelegt.'); break; }
+        askConfirm(`${neu.length} Rollen aus der Vorlage hinzufügen (Trainerteam, Mannschaftsrat, Spieler-Ämter)? Bestehende Rollen bleiben unverändert.`, 'Hinzufügen', async () => { const t = clone(S.teams[id]); t.aemter = (t.aemter||[]).concat(neu.map(a => ({...clone(a), id:uid()}))); await put('teams', id, t); openSheet('aemter', id); toast(neu.length + ' Rollen angelegt. Jetzt Personen zuordnen.'); }); break; }
+      case 'aorga': askConfirm('Mannschaftsrat nach dem Vereins-Organigramm einpflegen? 5 Sitze: Kapitän, Spielbetrieb, Finanzen & Sponsoring, Veranstaltungen & Medien, Mitglieder & Nachwuchs – jeweils mit Ansprechpartner im Verein und Aufgaben. Bisherige Rollen werden umbenannt bzw. aktualisiert, zugeordnete Personen bleiben erhalten.', 'Einpflegen', async () => {
+          const t = clone(S.teams[id]); const r = applyOrganigramm(t.aemter); t.aemter = r.list; await put('teams', id, t); openSheet('aemter', id);
+          toast(`Mannschaftsrat aktualisiert: ${r.added} neu, ${r.updated} aktualisiert${r.renamed ? ', ' + r.renamed + ' umbenannt' : ''}.`); }); break;
+      case 'adienste': { const {plan, spieler} = planDienste(id);
+        if(!spieler){ toast('Keine aktiven Spieler in dieser Mannschaft.'); break; }
+        if(!plan.length){ toast('Keine kommenden Heimspiele ohne Spieltagsdienste gefunden.'); break; }
+        askConfirm(`${plan.length} kommende Heimspiele ohne Spieltagsdienste gefunden. Je 2 Spieler im Wechsel einteilen?`, 'Einteilen', async () => { await batch(plan, x => { const e = clone(S.events[x.id]); e.dienste = (e.dienste||[]).concat(x.dienste); return put('events', x.id, e); }); toast('Dienste für ' + plan.length + ' Heimspiele eingeteilt.'); }); break; }
+      case 'importteam': S.view = 'mehr'; S.sub = 'import'; S.imp.team = id; render(); break;
+      case 'sub': S.view = 'mehr'; S.sub = el.dataset.sub || null; if(S.sub === 'zugaenge'){ S.roles = null; loadRoles(); } if(S.sub === 'finanzen') loadFin(); render(); $('#main').scrollTop = 0; break;
+      case 'impparse': { const rows = parseFbText(S.imp.text, ownKeys(S.club)); S.imp.rows = classifyRows(rows, S.imp.team); toast(rows.length ? rows.length + ' Spiele erkannt.' : 'Keine Spiele erkannt. Text prüfen oder „Mit Claude erkennen“ nutzen.'); render(); break; }
+      case 'impai': await aiParse(); break;
+      case 'impdo': await doImport(); break;
+      case 'pimpdo': await doPImport(); break;
+      case 'postdel': askConfirm('Eintrag löschen?', 'Löschen', () => del('posts', id)); break;
+      case 'copy': await copyText(el.dataset.what === 'players' ? playersCSV() : eventsCSV(filteredEvents()), 'CSV kopiert. In Excel einfügen.'); break;
+      case 'dl': { const isP = el.dataset.what === 'players'; try { await DL.save({filename: isP ? 'spielerliste.csv' : 'termine.csv', data: '﻿' + (isP ? playersCSV() : eventsCSV(filteredEvents()))}); } catch(e){ if(e && e.code !== 'declined') toast('Download hier nicht möglich. Bitte „Kopieren“ nutzen.'); } break; }
+    }
+  } catch(e){ console.error(e); toast(errMsg(e)); }
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if($('#confirmRoot').innerHTML) $('#confirmRoot').innerHTML = ''; else if(S.sheet) closeSheet(); } });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if(t.id === 'pq'){ S.pf.q = t.value; render(); }
+  else if(t.id === 'impText'){ S.imp.text = t.value; }
+  else if(t.id === 'pimpText'){ S.pimp.text = t.value; clearTimeout(t._d); t._d = setTimeout(render, 400); }
+  else if(t.dataset.ir != null){ const r = S.imp.rows[+t.dataset.ir]; if(r){ r[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; } }
+  else if(t.id === 'whoQ'){ const q = t.value.toLowerCase(); document.querySelectorAll('#whoList [data-name]').forEach(b => b.hidden = !b.dataset.name.includes(q)); }
+  else if(t.closest && t.closest('form[data-form="event"]') && ['eDat','eZeit'].includes(t.id)){ updateRemPreview(t.closest('form')); }
+  else if(t.id === 'pG'){ const sug = suggestTeam(S.teams, t.value); const el = $('#pSuggest'); if(el) el.textContent = sug ? 'Laut Jahrgang: ' + S.teams[sug].name : ''; }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if(t.id === 'eRemMode'){ const f = t.closest('form'); const inp = f.querySelector('#eRem'); inp.disabled = t.value !== 'manual'; if(t.value === 'manual' && !inp.value) inp.value = defaultRem(formData(f), S.club); updateRemPreview(f); return; }
+  if(t.id === 'devKontakt'){ S.dev.kontakt = t.checked; return; }
+  if(t.id === 'devSim'){
+    const [rolle, team] = t.value.split(':'); let pid = '';
+    if(rolle === 'spieler'){ pid = (teamPlayers(team).find(p => !STAFF.includes(p.rolle)) || {}).id; if(!pid){ toast('Diese Mannschaft hat noch keine Spieler. Erst Testdaten erzeugen.'); render(); return; } }
+    lsSet('sgso-ansicht', JSON.stringify({rolle, team, pid})); await resolveAccess(); S.view = 'termine'; S.sub = null; render(); return;
+  }
+  if(t.id === 'vkFile'){
+    if(!t.files || !t.files[0]) return;
+    const rows = parseVereinskalender(await t.files[0].text(), ownKeys(S.club));
+    S.vk = {busy:false, rows: rows && rows.length ? classifyKalender(rows, S.events, S.teams, DEFAULT_TEAMS) : null, err: rows && rows.length ? '' : 'In dieser Datei wurden keine Termine gefunden. Die erste Zeile muss die Spalten Datum, Termin und Gruppe enthalten.'};
+    S.vk.mehr = !!S.vk.rows && S.vk.rows.some(r => r.neuesTeam);
+    render(); return;
+  }
+  if(t.id === 'vkMehr'){ S.vk.mehr = t.checked; return; }
+  if(t.dataset.vk != null){ S.vk.rows[+t.dataset.vk].on = t.checked; render(); return; }
+  if(t.id === 'impTeam'){ S.imp.team = t.value; S.imp.rows = classifyRows(S.imp.rows, t.value); render(); }
+  else if(t.dataset.ir != null && t.type === 'checkbox'){ render(); }
+  else if(t.dataset.ir != null && (t.dataset.k === 'datum' || t.dataset.k === 'heim' || t.dataset.k === 'gast')){ S.imp.rows = classifyRows(S.imp.rows.map(r => ({...r})), S.imp.team).map((r,i) => ({...r, on: S.imp.rows[i].on})); render(); }
+  else if(t.id === 'impFile' && t.files && t.files[0]){
+    const txt = await t.files[0].text();
+    const rows = /BEGIN:VCALENDAR/i.test(txt) ? parseICS(txt) : parseFbText(txt, ownKeys(S.club));
+    S.imp.rows = classifyRows(rows, S.imp.team); toast(rows.length + ' Termine aus Datei erkannt.'); render();
+  }
+  else if(t.id === 'stTeam'){ S.stat.team = t.value; render(); }
+  else if(t.id === 'stDays'){ S.stat.days = t.value === 'saison' ? 'saison' : +t.value; render(); }
+  else if(t.id === 'stTyp'){ S.stat.typ = t.value; render(); }
+  else if(t.dataset.reasonE){ const eid = t.dataset.reasonE, pid = t.dataset.reasonP; const cur = attOf(eid)[pid] || {}; try { await setAtt(eid, pid, {s:cur.s, r:t.value.trim()}); toast('Grund gespeichert.'); } catch(err){ toast(errMsg(err)); } }
+});
+function updateRemPreview(f){
+  const d = formData(f); const el = f.querySelector('#remPreview'); if(!el) return;
+  const def = defaultRem({typ:d.typ, datum:d.datum, zeit:d.zeit}, S.club);
+  if(d.remMode === 'off') el.textContent = 'Für diesen Termin wird nicht erinnert.';
+  else if(d.remMode === 'manual') el.textContent = 'Individueller Zeitpunkt. Standard wäre: ' + fmtRem(def);
+  else { el.textContent = 'Nach Vereinsstandard: ' + fmtRem(def); const inp = f.querySelector('#eRem'); if(inp) inp.value = def; }
+}
+function formData(f){ const o = {}; new FormData(f).forEach((v,k) => { if(k === 'teams'){ (o.teams = o.teams || []).push(v); } else o[k] = typeof v === 'string' ? v.trim() : v; }); o.teams = o.teams || []; return o; }
+document.addEventListener('submit', async ev => {
+  const f = ev.target; if(!f.dataset.form) return; ev.preventDefault();
+  const d = formData(f); const id = f.dataset.id; const btn = f.querySelector('[type=submit]'); if(btn) btn.disabled = true;
+  try {
+    if(f.dataset.form === 'login' || f.dataset.form === 'register'){
+      S.loginEmail = d.mail; S.authMsg = '';
+      try {
+        if(f.dataset.form === 'register'){ await createUserWithEmailAndPassword(auth, d.mail, d.pw); /* Bestätigungsmail sendet resolveAccess() */ }
+        else await signInWithEmailAndPassword(auth, d.mail, d.pw);
+      } catch(e){ S.authMsg = authErr(e); render(); }
+      return;
+    }
+    if(f.dataset.form === 'roleadmin'){
+      const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
+      await saveRole(m, r => { r.admin = true; }); f.reset(); toast(m + ' ist jetzt Admin.'); return;
+    }
+    if(f.dataset.form === 'rolefin'){
+      const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
+      await saveRole(m, r => { r.finanzen = d.role; }); f.reset(); toast(m + ' ist jetzt ' + finName(d.role) + '.'); return;
+    }
+    if(f.dataset.form === 'roleteam'){
+      const m = parseMails(d.mail)[0]; if(!m){ toast('Bitte eine gültige E-Mail eingeben.'); return; }
+      const tid = f.dataset.team, role = d.role;
+      await saveRole(m, r => { TEAM_ROLES.forEach(([k]) => { r[k] = (r[k]||[]).filter(x => x !== tid); }); r[role].push(tid); });
+      f.reset(); toast(m + ' ist jetzt ' + (TEAM_ROLES.find(x => x[0] === role) || ['', role])[1] + ' bei ' + (S.teams[tid]?.name || tid) + '.'); return;
+    }
+    if(f.dataset.form === 'event'){
+      const base = id ? clone(S.events[id]) : {status:'geplant', quelle:'manuell', dienste:[]};
+      d.teams = [...new Set([...d.teams, ...lockedTeams(base.teams)])];
+      if(!d.teams.length){ toast('Bitte mindestens eine Mannschaft wählen.'); return; }
+      if(!canManage(d.teams)){ toast('Du kannst nur Termine deiner Mannschaften anlegen.'); return; }
+      const e = {...base, typ:d.typ, teams:d.teams, datum:d.datum, zeit:d.zeit||'', ende:d.ende||'', treff:d.treff||'', ort:d.ort||'', notiz:d.notiz||''};
+      if(d.typ === 'spiel'){ e.gegner = d.gegner||''; e.heim = d.heim !== '0'; e.wettbewerb = d.wettbewerb||''; e.ergebnis = d.ergebnis||''; e.titel = ''; if(!e.treff && e.zeit) e.treff = addMin(e.zeit, -(e.heim ? +S.club.treffHeim : +S.club.treffAus)); }
+      if(d.typ === 'event'){ e.bis = d.bis > d.datum ? d.bis : ''; e.zustaendig = d.zustaendig||''; e.vorschlag = d.vorschlag === '1'; } else { e.bis = ''; e.vorschlag = false; e.teams = e.teams.filter(t => !CLUB_GROUPS[t]); if(!e.teams.length){ toast('Bitte mindestens eine Mannschaft wählen.'); return; } }
+      if(d.typ !== 'spiel'){ e.titel = d.titel || (d.typ === 'training' ? 'Training' : 'Termin'); }
+      const rm = d.remMode || 'auto';
+      e.remOff = rm === 'off';
+      e.remManual = rm === 'manual' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.rem || '');
+      if(e.remManual){ e.rem = d.rem; if(e.zeit && d.rem > e.datum + 'T' + e.zeit) toast('Hinweis: Die Erinnerung liegt nach Terminbeginn.'); }
+      const nid = id || uid(); await put('events', nid, e); toast('Termin gespeichert.'); openSheet('event', nid);
+    } else if(f.dataset.form === 'player'){
+      const base = id ? clone(S.players[id]) : {};
+      d.teams = [...new Set([...d.teams, ...lockedTeams(base.teams)])];
+      if(!S.isAdmin && !canManage(d.teams)){ toast('Bitte eine deiner Mannschaften auswählen.'); return; }
+      const p = {...base, vorname:d.vorname, name:d.name, geb:d.geb||'', teams:d.teams, rolle:d.rolle||'Spieler', nummer:d.nummer||'', status:d.status||'aktiv', notiz:d.notiz||''};
+      const oldLogins = (id && S.contacts[id] && S.contacts[id].loginEmails) || [];
+      const c = {tel:d.tel||'', mail:d.mail||'', eltern:d.eltern||'', elternTel:d.elternTel||'', elternMail:d.elternMail||'', loginEmails: parseMails(d.loginEmails)};
+      const nid = id || uid(); await put('players', nid, p);
+      if(c.tel || c.mail || c.eltern || c.elternTel || c.elternMail || c.loginEmails.length || S.contacts[nid]) await put('contacts', nid, c);
+      await syncLogins(nid, oldLogins, c.loginEmails);
+      toast('Gespeichert.'); openSheet('player', nid);
+    } else if(f.dataset.form === 'amt'){
+      const t = clone(S.teams[id]); const list = t.aemter || []; const aid = f.dataset.a;
+      const old = list.find(x => x.id === aid) || {};
+      const pids = [...f.querySelectorAll('input[name=pids]:checked')].map(x => x.value);
+      const a = {...old, id: aid || uid(), name:d.name, gruppe:d.gruppe, anzahl: Math.max(1, +d.anzahl || 1), ressort:d.ressort||'', verein:d.verein||'', pids, vertr:d.vertr||'', ziel:d.ziel||'', woche:d.woche||'', spieltag:d.spieltag||'', veranst:d.veranst||'', jahr:d.jahr||'', aufwand:d.aufwand||''};
+      const i = list.findIndex(x => x.id === a.id); if(i >= 0) list[i] = a; else list.push(a);
+      t.aemter = list; await put('teams', id, t); toast('Rolle gespeichert.'); openSheet('aemter', id);
+    } else if(f.dataset.form === 'team'){
+      const base = id ? clone(S.teams[id]) : {order: teamList().length + 1};
+      const training = [0,1,2].map(i => ({tag: d['tag'+i], von: d['von'+i], bis: d['bis'+i], ort: d['ort'+i]})).filter(x => x.tag !== '' && x.von).map(x => ({...x, tag:+x.tag}));
+      const t = {...base, name:d.name, kurz:d.kurz || d.name.slice(0,8), farbe:d.farbe, u: d.u ? +d.u : null, ab: d.ab ? +d.ab : null, trainer:d.trainer||'', fbUrl: /^https?:\/\//.test(d.fbUrl||'') ? d.fbUrl : '', training};
+      const nid = id || (norm(d.name).slice(0,16) || uid()); await put('teams', nid, t); toast('Mannschaft gespeichert.'); closeSheet();
+    } else if(f.dataset.form === 'serie'){
+      const slots = [0,1,2].map(i => ({tag: d['tag'+i], von: d['von'+i], bis: d['bis'+i], ort: d['ort'+i]})).filter(x => x.tag !== '' && x.von).map(x => ({...x, tag:+x.tag}));
+      if(!slots.length){ toast('Bitte mindestens einen Wochentag mit Uhrzeit angeben.'); return; }
+      if(d.bis < d.von){ toast('„Bis“ liegt vor „Von“.'); return; }
+      const serieId = uid(); const items = [];
+      for(let ds = d.von; ds <= d.bis; ds = addDays(ds, 1)){
+        if(d.skipVon && d.skipBis && ds >= d.skipVon && ds <= d.skipBis) continue;
+        const wd = parseD(ds).getDay();
+        slots.filter(s => s.tag === wd).forEach(s => items.push({typ:'training', titel:'Training', teams:[id], datum:ds, zeit:s.von, ende:s.bis||'', treff:'', ort:s.ort||'', notiz:'', status:'geplant', quelle:'serie', serieId, dienste:[]}));
+      }
+      if(items.length > 150){ toast('Mehr als 150 Trainings auf einmal. Bitte Zeitraum verkürzen.'); return; }
+      if(btn) btn.textContent = 'Lege ' + items.length + ' Trainings an…';
+      await batch(items, it => put('events', uid(), it), (n, all) => { if(btn) btn.textContent = n + ' / ' + all + ' angelegt…'; });
+      toast(items.length + ' Trainings angelegt.'); closeSheet(); S.view = 'termine'; S.f.team = id; S.f.typ = ''; render();
+    } else if(f.dataset.form === 'club'){
+      await putClub({...clone(S.club), name:d.name, heimKeys:d.heimKeys, treffHeim:+d.treffHeim||0, treffAus:+d.treffAus||0,
+        remSpielTage:+d.remSpielTage||0, remSpielZeit:d.remSpielZeit||'18:00', remTrainingStd:+d.remTrainingStd||0, remEventTage:+d.remEventTage||0, remEventZeit:d.remEventZeit||'18:00',
+        vapidKey: S.isAdmin ? (d.vapidKey||'').trim() : (S.club.vapidKey||'')}); toast('Einstellungen gespeichert. Erinnerungen werden angepasst.');
+    } else if(f.dataset.form === 'post'){
+      if(!S.isAdmin && !d.teams.length){ toast('Bitte mindestens eine Mannschaft wählen.'); return; }
+      await put('posts', uid(), {text:d.text, teams:d.teams, autor:d.autor||'', at:Date.now()}); f.reset(); toast('Veröffentlicht.');
+    }
+  } catch(e){ console.error(e); toast(errMsg(e)); }
+  finally { if(btn && document.body.contains(btn)) btn.disabled = false; }
+});
+async function doPImport(){
+  const rows = parsePlayersCSV(S.pimp.text); if(!rows.length) return;
+  const exist = new Set(Object.values(S.players).map(p => norm(p.vorname+p.name+(p.geb||''))));
+  let fresh = rows.filter(r => !exist.has(norm(r.vorname+r.name+(r.geb||''))));
+  const skipped = S.isAdmin ? [] : fresh.filter(r => !matchTeams(r.teamsRaw, S.teams).some(t => canManage([t])));
+  if(skipped.length){ fresh = fresh.filter(r => !skipped.includes(r)); toast(skipped.length + ' Zeilen übersprungen: keine deiner Mannschaften angegeben.'); }
+  await batch(fresh, async r => { const id = uid(); await put('players', id, {vorname:r.vorname, name:r.name, geb:r.geb, teams:matchTeams(r.teamsRaw, S.teams).filter(t => canManage([t])), rolle:'Spieler', nummer:'', status:'aktiv', notiz:''}); const lg = parseMails(r.mail); if(r.tel || r.mail) await put('contacts', id, {tel:r.tel, mail:r.mail, eltern:'', elternTel:'', elternMail:'', loginEmails: lg}); if(lg.length) await syncLogins(id, [], lg); });
+  toast(fresh.length + ' Personen übernommen' + (rows.length > fresh.length ? ', ' + (rows.length-fresh.length) + ' bereits vorhanden.' : '.'));
+  S.pimp.text = ''; S.view = 'spieler'; S.sub = null; render();
+}
+function setMe(id){ S.meId = id; if(id) lsSet('sgso-me', id); else lsDel('sgso-me'); }
+
+/* ---------- Push-Benachrichtigungen ---------- */
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+let messaging = null, swReg = null, pushInitDone = false;
+async function checkPush(){
+  let ok = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+  if(ok){ try { ok = await messagingSupported(); } catch(e){ ok = false; } }
+  if(!ok){ S.push = IS_IOS && !IS_STANDALONE ? 'ios-install' : 'unsupported'; return; }
+  S.push = Notification.permission; // default | granted | denied
+}
+async function getPushToken(){
+  if(!swReg) swReg = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {scope:'./'});
+  if(!messaging){
+    messaging = getMessaging(fbApp);
+    onMessage(messaging, p => toast((p.notification && p.notification.title ? p.notification.title + ': ' : '') + ((p.notification && p.notification.body) || 'Neue Mitteilung')));
+  }
+  return await getToken(messaging, {vapidKey: S.club.vapidKey, serviceWorkerRegistration: swReg});
+}
+async function saveToken(tok, force){
+  if(!tok) return;
+  const old = lsGet('sgso-push'), at = +(lsGet('sgso-push-at') || 0);
+  if(!force && old === tok && Date.now() - at < 7*864e5) return;
+  await setDoc(doc(fs, 'tokens', tok), {email:S.email, uid:auth.currentUser.uid, at:Date.now(), ua:navigator.userAgent.slice(0,160)});
+  if(old && old !== tok) deleteDoc(doc(fs, 'tokens', old)).catch(() => {});
+  lsSet('sgso-push', tok); lsSet('sgso-push-at', String(Date.now()));
+}
+async function initPush(){
+  if(!ENV.push || pushInitDone || S.auth !== 'in') return; pushInitDone = true;
+  await checkPush(); scheduleRender();
+  if(S.push === 'granted' && S.club.vapidKey){ try { await saveToken(await getPushToken()); } catch(e){ console.warn('Push-Token', e); } }
+}
+async function enablePush(){
+  if(!ENV.push) return;
+  if(!S.club.vapidKey){ toast('Push ist noch nicht eingerichtet. Ein Admin muss den Web-Push-Schlüssel in den Einstellungen eintragen.'); return; }
+  await checkPush();
+  if(S.push === 'ios-install'){ S.view = 'mehr'; S.sub = 'einstellungen'; render(); return; }
+  if(S.push === 'unsupported'){ toast('Dieser Browser unterstützt keine Mitteilungen. Bitte Chrome (Android) oder Safari (iPhone) nutzen.'); return; }
+  const perm = await Notification.requestPermission(); S.push = perm;
+  if(perm !== 'granted'){ toast('Mitteilungen wurden nicht erlaubt. Das lässt sich in den Handy-Einstellungen ändern.'); render(); return; }
+  try { await saveToken(await getPushToken(), true); toast('Erinnerungen sind aktiviert.'); }
+  catch(e){ console.error(e); toast('Aktivieren fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.'); }
+  render();
+}
+async function pushCleanup(){
+  const tok = lsGet('sgso-push'); if(!tok) return;
+  try { await deleteDoc(doc(fs, 'tokens', tok)); } catch(e){}
+  try { if(messaging) await deleteToken(messaging); } catch(e){}
+  lsDel('sgso-push'); lsDel('sgso-push-at');
+}
+function pushCard(compact){
+  if(!ENV.push) return compact ? '' : `<div class="card pad small muted">In ${ENV.name} werden keine Mitteilungen verschickt.</div>`;
+  const st = S.push || 'unknown';
+  if(!S.club.vapidKey){ return compact ? '' : `<div class="card pad small muted"><b style="color:var(--ink)">Erinnerungen aufs Handy</b><br>${S.isAdmin ? 'Noch nicht eingerichtet: Unten im Feld „Web-Push-Schlüssel“ den Schlüssel aus Firebase eintragen.' : 'Noch nicht eingerichtet.'}</div>`; }
+  if(compact && (st === 'granted' || st === 'denied' || st === 'unsupported' || st === 'unknown' || lsGet('sgso-push-later'))) return '';
+  const iosGuide = `<ol class="small" style="margin:4px 0 0;padding-left:20px"><li>Diese Seite in <b>Safari</b> öffnen.</li><li>Unten auf <b>Teilen</b> (Quadrat mit Pfeil) tippen.</li><li><b>„Zum Home-Bildschirm“</b> wählen und hinzufügen.</li><li>Die App über das neue Symbol öffnen und hier „Aktivieren“ tippen.</li></ol>`;
+  let body = '';
+  if(st === 'granted') body = `<span class="pill p-y">Aktiv</span> <span class="small muted">Du bekommst Erinnerungen auf diesem Gerät.</span>`;
+  else if(st === 'denied') body = `<span class="small">Mitteilungen sind blockiert. In den Einstellungen des Handys bzw. Browsers für diese Seite erlauben.</span>`;
+  else if(st === 'ios-install') body = `<span class="small">Auf dem iPhone funktionieren Erinnerungen nur, wenn die App auf dem Home-Bildschirm liegt:</span>${iosGuide}`;
+  else if(st === 'unsupported') body = `<span class="small">Dieser Browser kann keine Mitteilungen empfangen. Auf Android Chrome nutzen, auf dem iPhone Safari (iOS 16.4 oder neuer).</span>`;
+  else body = `<span class="small">Lass dich vor Spielen und Trainings automatisch erinnern.</span><div class="row" style="margin-top:6px"><button type="button" class="btn primary small" data-act="pushon">Aktivieren</button>${compact ? '<button type="button" class="btn small" data-act="pushlater">Später</button>' : ''}</div>`;
+  if(compact && st === 'ios-install') body += `<div class="row" style="margin-top:6px"><button type="button" class="btn small" data-act="pushlater">Später</button></div>`;
+  return `<div class="card pad ${compact ? 'hl' : ''}" style="display:flex;flex-direction:column;gap:4px"><b>Erinnerungen aufs Handy</b>${body}${compact ? '' : `<span class="small muted" style="margin-top:4px">Erinnert wird, wer als Login-E-Mail bei einem Spieler der Mannschaft hinterlegt ist. Trainer tragen sich dafür selbst im Kader ein (Rolle Trainer) mit ihrer Login-E-Mail.</span>`}</div>`;
+}
+
+/* ---------- Anmeldung & Start ---------- */
+function readHash(){
+  const h = (location.hash || '').slice(1);
+  if(['termine','spieler','teams','mehr'].includes(h)) S.view = h;
+}
+window.addEventListener('hashchange', () => { readHash(); render(); });
+
+function authErr(e){
+  const c = (e && e.code) || '';
+  if(c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-Mail oder Passwort stimmt nicht.';
+  if(c.includes('email-already-in-use')) return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden oder Passwort zurücksetzen.';
+  if(c.includes('weak-password')) return 'Das Passwort braucht mindestens 6 Zeichen.';
+  if(c.includes('invalid-email')) return 'Die E-Mail-Adresse ist ungültig.';
+  if(c.includes('too-many-requests')) return 'Zu viele Versuche. Bitte ein paar Minuten warten.';
+  if(c.includes('popup-closed') || c.includes('cancelled-popup')) return 'Anmeldung abgebrochen.';
+  if(c.includes('unauthorized-domain')) return 'Diese Adresse ist in Firebase nicht freigegeben (Authentication → Einstellungen → Autorisierte Domains).';
+  if(c.includes('operation-not-allowed')) return 'Diese Anmeldeart ist in Firebase noch nicht aktiviert.';
+  if(c.includes('continue-uri')) return 'Die App-Adresse ist in Firebase nicht als autorisierte Domain eingetragen.';
+  if(c.includes('quota-exceeded')) return 'Das Tageslimit für E-Mails von Firebase ist erreicht. Bitte morgen erneut versuchen oder mit Google anmelden.';
+  if(c.includes('network-request-failed')) return 'Keine Internetverbindung. Bitte erneut versuchen.';
+  return 'Das hat nicht geklappt' + (c ? ' (Fehlercode: ' + c + ')' : '') + '. Bitte erneut versuchen.';
+}
+/* Bestätigungsmail senden – mit Rückfall ohne Weiterleitungs-Link und Schutz vor zu häufigem Senden */
+async function sendVerify(user, force){
+  if(!user || user.emailVerified) return;
+  const key = 'sgso-verify-at-' + (user.email || '').toLowerCase();
+  const last = +(lsGet(key) || 0);
+  if(Date.now() - last < (force ? 30e3 : 10*60e3)){ if(force){ S.verifyErr = 'Bitte ' + Math.ceil((30e3 - (Date.now() - last))/1000) + ' Sekunden warten, bevor du erneut sendest.'; render(); } return; }
+  S.verifyBusy = true; S.verifyErr = ''; render();
+  try {
+    try { await sendEmailVerification(user, {url: APP_URL}); }
+    catch(e){
+      const c = (e && e.code) || '';
+      if(c.includes('continue-uri') || c.includes('unauthorized-domain')) await sendEmailVerification(user);
+      else throw e;
+    }
+    S.verifySent = Date.now(); lsSet(key, String(S.verifySent));
+  } catch(e){ console.error('Bestätigungsmail', e); S.verifyErr = authErr(e); }
+  S.verifyBusy = false; render();
+}
+function viewAuth(){
+  const crest = `<div class="crest" style="width:56px;height:56px;font-size:20px;border-radius:14px">${esc(String(S.club.name||'SG').replace(/[^A-Za-zÄÖÜ]/g,'').slice(0,4).toUpperCase())}</div>`;
+  const head = `<div class="row" style="gap:14px">${crest}<div><h2 style="font-size:28px">${esc(S.club.name || 'SGSO')} Teamplaner</h2><div class="muted small">Termine, Kader und Zusagen deiner Mannschaft</div></div></div>`;
+  const msg = S.authMsg ? `<div class="banner">${esc(S.authMsg)}</div>` : '';
+  if(S.auth === 'loading') return `<div class="empty"><b>Lädt…</b></div>`;
+  if(S.auth === 'verify'){
+    const sentTxt = S.verifyBusy ? 'Bestätigungsmail wird gesendet …'
+      : S.verifyErr ? ''
+      : S.verifySent ? `Bestätigungslink gesendet an <b>${esc(S.email)}</b> (${new Date(S.verifySent).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr).`
+      : `Für <b>${esc(S.email)}</b> fehlt noch die Bestätigung. Tippe auf „Bestätigungsmail senden“.`;
+    return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>E-Mail bestätigen</b>
+      ${sentTxt ? `<span>${sentTxt}</span>` : ''}${S.verifyErr ? `<div class="banner">${esc(S.verifyErr)}</div>` : ''}
+      <button type="button" class="btn primary" data-act="authcheck">Ich habe den Link geöffnet</button>
+      <div class="row"><button type="button" class="btn small" data-act="authresend" ${S.verifyBusy ? 'disabled' : ''}>${S.verifySent ? 'Erneut senden' : 'Bestätigungsmail senden'}</button><button type="button" class="btn small" data-act="logout">Abmelden</button></div>
+      <details class="help"><summary>Keine Mail bekommen?</summary><ul class="small" style="margin:8px 0 0;padding-left:18px">
+        <li>Absender ist <b>noreply@sgso-teamplaner-dcf68.firebaseapp.com</b>, Betreff „Bestätigen Sie Ihre E-Mail-Adresse“ o. ä. Danach im Postfach suchen.</li>
+        <li>Neben „Spam“ auch die Ordner „Werbung“, „Unbekannt“ bzw. „Sonstiges“ prüfen (z. B. bei GMX, web.de, T-Online, Outlook).</li>
+        <li>Die Mail kann einige Minuten brauchen. Nicht mehrmals hintereinander senden.</li>
+        <li>Am schnellsten: Abmelden und <b>„Mit Google anmelden“</b> nutzen. Dafür ist keine Bestätigungsmail nötig.</li>
+      </ul><button type="button" class="btn small" style="margin-top:8px" data-act="authgoogleinstead">Abmelden und mit Google anmelden</button></details></div>`;
+  }
+  if(S.auth === 'setup') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ersteinrichtung</b><span>Die App ist noch leer. Du wirst als <b>Vereins-Admin</b> eingetragen (${esc(S.email)}) und die Mannschaften Männer, Alte Herren und A-Jugend bis Bambini werden angelegt. Danach kannst du Trainer freischalten und Spieler einladen.</span><button type="button" class="btn primary" data-act="authsetup">Als Admin einrichten</button><button type="button" class="btn small" data-act="logout">Abmelden</button></div>`;
+  if(S.auth === 'noaccess') return `${head}${msg}<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Noch nicht freigeschaltet</b><span>Du bist als <b>${esc(S.email)}</b> angemeldet, aber diese E-Mail ist noch keiner Mannschaft zugeordnet.</span><ul class="small" style="margin:0;padding-left:18px"><li><b>Spieler und Eltern:</b> Der Trainer trägt die Adresse beim Spieler unter „Login-E-Mails“ ein.</li><li><b>Trainer, Betreuer, Helfer:</b> Ein Admin ordnet dich unter Mehr → Zugänge einer Mannschaft zu.</li></ul><button type="button" class="btn primary" data-act="authcheck">Erneut prüfen</button><button type="button" class="btn small" data-act="logout">Mit anderer E-Mail anmelden</button></div>`;
+  const reg = S.authMode === 'register';
+  return `${head}${msg}
+    <div class="card pad" style="display:flex;flex-direction:column;gap:12px">
+      <button type="button" class="btn primary block" data-act="authgoogle"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Mit Google anmelden</button>
+      <div class="row" style="gap:10px"><span style="flex:1;height:1px;background:var(--line)"></span><span class="small muted">oder mit E-Mail</span><span style="flex:1;height:1px;background:var(--line)"></span></div>
+      <form class="f" data-form="${reg ? 'register' : 'login'}">
+        <div class="fld"><label for="aMail">E-Mail</label><input id="aMail" name="mail" type="email" autocomplete="email" required value="${esc(S.loginEmail||'')}"></div>
+        <div class="fld"><label for="aPw">Passwort${reg ? ' (mind. 6 Zeichen)' : ''}</label><input id="aPw" name="pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="6"></div>
+        <button class="btn primary" type="submit">${reg ? 'Konto anlegen' : 'Anmelden'}</button>
+      </form>
+      <div class="row between small"><button type="button" class="back" data-act="authmode">${reg ? 'Ich habe schon ein Konto' : 'Neu hier? Konto anlegen'}</button>${reg ? '' : '<button type="button" class="back" data-act="authreset">Passwort vergessen</button>'}</div>
+    </div>
+    <div class="small muted">Zugang bekommst du über deinen Trainer: Er hinterlegt deine E-Mail (oder die deiner Eltern) beim Spielerprofil. Melde dich mit genau dieser Adresse an.</div>`;
+}
+/* DEV: Zutritt nur für Admins aus QA. Danach lässt sich die Ansicht anderer Rollen nachstellen. */
+async function devZugang(){
+  const d = await getDoc(fsDoc(fs, 'roles', S.email)), q = d.exists() ? d.data() : {};
+  if(!(q.admin === true || q.role === 'admin')){ S.authMsg = 'Die Dev-Umgebung ist nur für Admins. Deine Termine findest du in der normalen App.'; S.auth = 'noaccess'; render(); return; }
+  let sim = {}; try { sim = JSON.parse(lsGet('sgso-ansicht') || '{}'); } catch(e){}
+  S.sim = sim.rolle ? sim : {rolle:'admin', team:''};
+  const {rolle, team, pid} = S.sim;
+  S.isAdmin = rolle === 'admin'; S.fin = '';
+  S.trainerTeams = rolle === 'trainer' ? [team] : []; S.betreuerTeams = rolle === 'betreuer' ? [team] : []; S.helferTeams = rolle === 'helfer' ? [team] : [];
+  S.manageTeams = [...S.trainerTeams, ...S.betreuerTeams]; S.isStaff = S.canEdit = S.isAdmin || S.manageTeams.length > 0;
+  S.myPlayers = rolle === 'spieler' ? [pid] : [];
+  S.authMsg = ''; S.auth = 'in'; S.mode = 'db'; COLS.forEach(c => S[c] = {}); contactsTried.clear();
+  S.meId = rolle === 'spieler' ? pid : S.isStaff ? lsGet('sgso-me') : null; S.f.scope = S.meId ? 'meine' : 'alle';
+  subscribeAll(); render();
+}
+async function resolveAccess(){
+  const u = auth.currentUser; if(!u){ S.auth = 'out'; render(); return; }
+  S.email = (u.email || '').toLowerCase();
+  if(!u.emailVerified){ S.auth = 'verify'; render(); sendVerify(u, false); return; }
+  try {
+    await u.getIdToken(true);
+    if(ENV.nurAdmin){ await devZugang(); return; }
+    const [r, l, setup] = await Promise.all([getDoc(doc(fs, 'roles', S.email)), getDoc(doc(fs, 'logins', S.email)), getDoc(doc(fs, 'config', 'setup'))]);
+    const rd = r.exists() ? r.data() : null;
+    S.isAdmin = !!rd && (rd.admin === true || rd.role === 'admin');
+    S.trainerTeams = (rd && rd.trainer) || []; S.betreuerTeams = (rd && rd.betreuer) || []; S.helferTeams = (rd && rd.helfer) || []; S.fin = (rd && finName(rd.finanzen) && rd.finanzen) || '';
+    S.manageTeams = [...new Set([...S.trainerTeams, ...S.betreuerTeams])];
+    S.isStaff = S.isAdmin || S.manageTeams.length > 0; S.canEdit = S.isStaff;
+    S.myPlayers = l.exists() ? (l.data().playerIds || []) : [];
+    if(!S.isStaff && !S.helferTeams.length && !S.myPlayers.length && !S.fin){ S.auth = setup.exists() ? 'noaccess' : 'setup'; render(); return; }
+  } catch(e){ console.error(e); S.authMsg = 'Zugriff auf die Vereinsdaten nicht möglich. Sind die Firestore-Regeln veröffentlicht?'; S.auth = 'noaccess'; render(); return; }
+  S.authMsg = ''; S.auth = 'in'; S.mode = 'db';
+  const sm = lsGet('sgso-me');
+  if(S.isStaff) S.meId = sm || null;
+  else S.meId = S.myPlayers.includes(sm) ? sm : S.myPlayers[0];
+  S.f.scope = S.meId ? 'meine' : 'alle';
+  subscribeAll(); render();
+}
+async function doSetup(){
+  const b = writeBatch(fs);
+  b.set(doc(fs, 'roles', S.email), {admin:true, trainer:[], betreuer:[], helfer:[], at:Date.now()});
+  b.set(doc(fs, 'config', 'setup'), {done:true, at:Date.now(), by:S.email});
+  await b.commit();
+  await auth.currentUser.getIdToken(true);
+  const b2 = writeBatch(fs);
+  Object.entries(DEFAULT_TEAMS).forEach(([k,t]) => b2.set(doc(fs, 'teams', k), t));
+  b2.set(doc(fs, 'config', 'club'), {...DEFAULT_CLUB});
+  await b2.commit();
+  await resolveAccess();
+}
+let unsubs = [], evUnsubs = [], teamKey = null;
+function myTeamIds(){ const t = new Set(S.helferTeams); S.myPlayers.forEach(pid => (S.players[pid]?.teams || []).forEach(x => t.add(x))); return [...t].sort(); }
+/* Trainer/Betreuer laden die Kontaktdaten nur der Spieler ihrer Mannschaften – einzeln, weil die Regeln je Spieler prüfen */
+const contactsTried = new Set();
+async function loadTeamContacts(){
+  const ids = Object.entries(S.players).filter(([id,p]) => canManage(p.teams) && !contactsTried.has(id)).map(([id]) => id);
+  if(!ids.length) return;
+  ids.forEach(id => contactsTried.add(id));
+  const found = {};
+  await batch(ids, async id => { try { const d = await getDoc(doc(fs, 'contacts', id)); if(d.exists()) found[id] = d.data(); } catch(e){} });
+  if(Object.keys(found).length){ S.contacts = {...S.contacts, ...found}; scheduleRender(); }
+}
+function stopAll(){ unsubs.concat(evUnsubs).forEach(u => { try { u(); } catch(e){} }); unsubs = []; evUnsubs = []; teamKey = null; }
+function subscribeAll(){
+  stopAll();
+  const pending = new Set(['teams','players','events']);
+  const timer = setTimeout(() => { if(pending.size){ S.note = 'Die Vereinsdaten sind noch nicht erreichbar. Verbindung prüfen; Angezeigtes ist eventuell nicht aktuell.'; scheduleRender(); } }, 10000);
+  // Ohne includeMetadataChanges meldet Firestore den Wechsel „aus dem Cache“ → „vom Server“ nicht,
+  // wenn sich nichts geändert hat (z. B. leere Spielerliste). Darum lauschen die Listener auch auf Metadaten.
+  const loaded = (k, snap) => { if(!snap.metadata.fromCache && pending.delete(k) && !pending.size){ clearTimeout(timer); if(S.note.startsWith('Die Vereinsdaten')) S.note = ''; scheduleRender(); } };
+  const onErr = col => e => { console.error(col, e); S.note = e.code === 'permission-denied' && IS_DEV ? 'Dev ist noch nicht freigeschaltet: Bitte die neuen Firestore-Regeln in Firebase veröffentlichen.' : e.code === 'permission-denied' ? 'Keine Leserechte für „'+col+'“. Firestore-Regeln prüfen.' : 'Verbindung unterbrochen. Seite neu laden.'; scheduleRender(); };
+  const listen = (q, col, list) => (list || unsubs).push(onSnapshot(q, {includeMetadataChanges: true}, snap => { const o = {}; snap.forEach(d => o[d.id] = d.data()); S[col] = o; loaded(col, snap); if(col === 'players') onPlayers(); scheduleRender(); if(S.sheet) requestAnimationFrame(() => renderSheet(true)); }, onErr(col)));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'club'), s => { S.club = {...DEFAULT_CLUB, ...(s.exists() ? s.data() : {})}; scheduleRender(); initPush(); }, () => {}));
+  listen(collection(fs, 'teams'), 'teams');
+  listen(collection(fs, 'players'), 'players');
+  listen(collection(fs, 'posts'), 'posts');
+  if(S.isStaff){
+    const from = addDays(todayStr(), -120);
+    listen(query(collection(fs, 'events'), where('datum', '>=', from)), 'events');
+    listen(query(collection(fs, 'att'), where('datum', '>=', from)), 'att');
+    if(S.isAdmin) listen(collection(fs, 'contacts'), 'contacts');
+  }
+  function onPlayers(){
+    if(S.isStaff){ if(!S.isAdmin) loadTeamContacts(); return; }
+    const teams = [...myTeamIds(), 'verein']; const key = teams.join(',');
+    if(key === teamKey) return; teamKey = key;
+    evUnsubs.forEach(u => u()); evUnsubs = [];
+    if(!teams.length){ S.events = {}; S.att = {}; pending.delete('events'); return; }
+    listen(query(collection(fs, 'events'), where('teams', 'array-contains-any', teams.slice(-30))), 'events', evUnsubs);
+    listen(query(collection(fs, 'att'), where('teams', 'array-contains-any', teams.slice(-30))), 'att', evUnsubs);
+  }
+}
+async function loadRoles(){
+  try { const snap = await getDocs(collection(fs, 'roles')); const o = {}; snap.forEach(d => o[d.id] = d.data()); S.roles = o; } catch(e){ S.roles = {}; toast(errMsg(e)); }
+  scheduleRender();
+}
+function init(){
+  document.documentElement.dataset.env = ENV.id; if(IS_DEV) document.title = 'DEV · ' + document.title;
+  readHash(); S.cal.an = lsGet('sgso-kalender') === '1';
+  S.auth = 'loading'; render();
+  getRedirectResult(auth).catch(e => { S.authMsg = authErr(e); render(); });
+  onAuthStateChanged(auth, u => {
+    if(!u && FIN){ location.reload(); return; }   // Finanzdaten nicht im Speicher lassen
+    if(!u){ stopAll(); S.fin = ''; S.verifySent = 0; S.verifyErr = ''; S.auth = 'out'; S.mode = 'loading'; S.isStaff = S.isAdmin = S.canEdit = false; S.myPlayers = []; S.trainerTeams = []; S.betreuerTeams = []; S.helferTeams = []; S.manageTeams = []; contactsTried.clear(); COLS.forEach(c => S[c] = {}); render(); return; }
+    resolveAccess();
+  });
+}
+init();
+</script>
+</body>
+</html>

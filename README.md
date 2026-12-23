@@ -2,10 +2,28 @@
 
 Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren, A-, B-, C-Jugend).
 
+## Umgebungen
+| Umgebung | Adresse | Daten | Zugang |
+| --- | --- | --- | --- |
+| **DEV** | https://mexer91.github.io/SGSO/dev/ | eigener Bereich `umgebungen/dev/…` in Firestore, Kopie aus QA und Testdaten | nur Admins |
+| **QA** | https://mexer91.github.io/SGSO/ | aktuelle Vereinsdaten | alle freigeschalteten Personen |
+| **PROD** | noch nicht festgelegt | später eigenes Firebase-Projekt | – |
+
+- **Welche Umgebung gilt**, entscheidet allein die Adresse (`umgebungen.js`). Lokal gestartet ist es immer DEV.
+- **DEV freischalten (einmalig):** `firestore.rules` in Firebase → Firestore Database → Regeln veröffentlichen, `/SGSO/dev/` öffnen, anmelden, Mehr → Dev-Umgebung → „Daten aus QA holen“.
+- **Testdaten** gibt es nur in DEV (Mehr → Dev-Umgebung). Dort lässt sich auch die Ansicht als Trainer, Betreuer, Helfer oder Spieler nachstellen. Ob die Firestore-Regeln greifen, wird in QA geprüft.
+- **Mitteilungen** verschickt nur QA. Finanzdaten werden nicht nach DEV kopiert.
+- **Ablauf:** in `dev/` ändern → in DEV prüfen → `node scripts/bereitstellen.mjs qa` → committen und nach `main` pushen → in QA abnehmen.
+- **PROD später:** eigenes Firebase-Projekt anlegen, in `umgebungen.js` unter `prod` eintragen, Regeln veröffentlichen, Daten aus QA übernehmen. DEV und QA teilen sich bis dahin das Gratis-Kontingent.
+
 ## Funktionen
+(Kalender, Veranstaltungen, Rahmentermine und „Vereinskalender übernehmen“ sind zunächst nur in DEV.)
 - **Spielerliste:** Vorname, Name, Geburtstag, mehrere Mannschaften, Telefon, E-Mail, Rolle, Rückennummer, Erziehungsberechtigte, CSV-Import aus Excel
 - **Jahrgangsprüfung:** Warnung bei falschem Jahrgang, Hinweis „spielt hoch“ (Saisonwechsel 1.7.)
 - **Termine:** Training, Spiele, Sonstiges – manuell, als Trainingsserie oder per Import, mehreren Mannschaften zuordenbar; automatische Treffzeit
+- **Kalender:** Monatsansicht unter Termine → „Kalender“, farbig nach Gruppe, Filter nach Mannschaft, Veranstaltungen und Rahmenterminen
+- **Veranstaltungen und Rahmentermine:** Vereinstermine ohne Mannschaft, auch mehrtägig und als „Vorschlag“ markierbar. Anlegen nur Admin. Veranstaltungen sehen alle, Rahmentermine zeigt die App nur Admins, Trainern und Betreuern
+- **Vereinskalender übernehmen** (Mehr, nur Admin): Tabelle als CSV einlesen, Vorschau prüfen, übernehmen. Erneutes Einlesen übernimmt nur Neues und Geändertes. **Die CSV nicht ins GitHub-Repo legen**, es ist öffentlich.
 - **fussball.de-Import:** kopierten Spielplan einfügen oder .ics-Datei laden; erkennt Duplikate und Spielverlegungen
 - **Persönliche Ansicht „Meine“:** jeder sieht nur die Termine seiner Mannschaften; persönlicher Link `#p-<id>`
 - **Zu-/Absagen, Dienste, Pinnwand, Trainingsbeteiligung, Geburtstage, CSV-Export**
@@ -71,6 +89,7 @@ Versand: GitHub Actions (`.github/workflows/erinnerungen.yml`) prüft alle 10 Mi
 ## Dateien
 - `index.html` – Teamplaner (Firebase)
 - `finanzen.js`, `finanz-logik.js` – Finanzbereich (Oberfläche und Rechenlogik), Tests mit `npm test`
+- `dev/` – Programmstand der Umgebung DEV, `scripts/bereitstellen.mjs` übernimmt ihn nach QA
 - `firestore.rules` – Sicherheitsregeln für Firestore
 - `rem.js` – Erinnerungslogik (App und Versand)
 - `scripts/send-reminders.mjs`, `.github/workflows/erinnerungen.yml` – Versand der Erinnerungen

@@ -80,6 +80,12 @@ service cloud.firestore {
       allow create: if finWrite() && request.resource.data.by == email();
     }
 
+    // ---------- Umgebung DEV: eigener Datenbereich, nur für Admins ----------
+    // QA nutzt die Sammlungen darüber und darunter. PROD bekommt später ein eigenes Firebase-Projekt.
+    match /umgebungen/dev/{pfad=**} {
+      allow read, write: if isAdmin();
+    }
+
     // Ersteinrichtung: nur solange config/setup nicht existiert
     match /config/setup {
       allow read: if signedIn();

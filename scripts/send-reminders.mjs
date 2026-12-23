@@ -60,7 +60,7 @@ tokensSnap.docs.forEach(d => { const m = (d.data().email || '').toLowerCase(); (
 
 const fmtDay = ds => { const [y, m, d] = ds.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d)); return `${WD[x.getUTCDay()]}, ${d}.${m}.`; };
 const relDay = ds => ds === today ? 'Heute' : ds === addMinutesStr(`${today}T12:00`, 1440).slice(0, 10) ? 'Morgen' : fmtDay(ds);
-const teamLabel = e => (e.teams || []).map(t => teams[t]?.kurz || teams[t]?.name || t).join('/');
+const teamLabel = e => (e.teams || []).filter(t => !['verein', 'rahmen'].includes(t)).map(t => teams[t]?.kurz || teams[t]?.name || t).join('/');
 function title(e) {
   const t = teamLabel(e);
   if (e.typ === 'spiel') return `${t ? t + ': ' : ''}${e.heim ? 'Heimspiel gegen ' : 'Auswärts bei '}${e.gegner || 'Gegner'}`;

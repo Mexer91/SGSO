@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as L from '../finanz-logik.js';
+import * as L from '../dev/finanz-logik.js';
 
 test('Beträge', () => {
   for(const [a, b] of [['1.234,56',123456],['1234.56',123456],['-12,5',-1250],['500',50000],['1.000',100000],['12.345.678,90',1234567890],['3,00 €',300],['abc',null],['',null],['1,234',null],['−7,10',-710]]) assert.equal(L.parseCent(a), b, a);
