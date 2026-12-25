@@ -772,7 +772,8 @@ function viewVkal(){
   let h = back + `<h2 style="font-size:24px">Vereinskalender übernehmen</h2>
     <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><span>Lade die Tabelle „Vereinskalender“ als CSV-Datei. Du siehst zuerst eine Vorschau, gespeichert wird erst danach. Du kannst die Datei später erneut laden: Dann werden nur neue und geänderte Termine übernommen.</span>
     <span class="small muted">Spalten: Datum, Uhrzeit, Termin, Gruppe, Ort, Status, Zuständig, Hinweis. Die Datei bleibt auf deinem Gerät, nur die Termine kommen in die App.</span>
-    <div><label class="btn primary" for="vkFile">CSV-Datei wählen</label><input id="vkFile" type="file" accept=".csv,.txt,text/csv,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></div>${V.err ? `<div class="banner">${esc(V.err)}</div>` : ''}</div>`;
+    <div><label class="btn primary" for="vkFile">CSV-Datei wählen</label><input id="vkFile" type="file" accept=".csv,.txt,text/csv,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></div>
+    <details><summary class="small muted" style="cursor:pointer">Oder Tabelle als Text einfügen</summary><div class="fld" style="margin-top:8px"><label for="vkText">Tabelle mit Kopfzeile</label><textarea id="vkText" rows="6" placeholder="Datum;Uhrzeit;Termin;Gruppe;Ort;Status;Zuständig;Hinweis"></textarea></div><button type="button" class="btn" data-act="vktext" style="margin-top:8px">Text prüfen</button></details>${V.err ? `<div class="banner">${esc(V.err)}</div>` : ''}</div>`;
   if(V.rows){
     const on = V.rows.filter(r => r.on), neu = [...new Set(on.filter(r => r.neuesTeam).map(r => r.team))], z = s => V.rows.filter(r => r.state === s).length;
     const fehlt = Object.keys(DEFAULT_TEAMS).filter(t => !neu.includes(t) && !findGroup(DEFAULT_TEAMS[t].name, S.teams));
@@ -786,6 +787,12 @@ function viewVkal(){
     h += gr.map(g => { const rs = V.rows.map((r,i) => ({r,i})).filter(x => x.r.gruppe === g); return `<div class="card pad"><b>${esc(g || 'Ohne Gruppe')}</b> <span class="small muted">${rs.filter(x => x.r.on).length} von ${rs.length} ausgewählt</span>${rs.map(({r,i}) => { const kann = ['neu','geändert'].includes(r.state); return `<label class="att" style="grid-template-columns:auto 1fr auto;cursor:${kann ? 'pointer' : 'default'}"><input type="checkbox" id="vk-${i}" data-vk="${i}" ${r.on ? 'checked' : ''} ${kann && !V.busy ? '' : 'disabled'} style="width:20px;height:20px;accent-color:var(--accent)"><span style="min-width:0"><span>${esc(r.titel)}</span><span class="small muted" style="display:block">${esc([r.datum ? WD[parseD(r.datum).getDay()]+' '+r.datum.split('-').reverse().join('.') : 'Datum offen', r.bis ? 'bis '+kurzD(r.bis) : '', r.zeit, r.ort].filter(Boolean).join(' · '))}</span></span><span class="pill ${r.state === 'neu' ? 'p-y' : r.state === 'geändert' ? 'p-m' : 'p-o'}">${esc(r.state)}</span></label>`; }).join('')}</div>`; }).join('');
   }
   return h;
+}
+function liesVkal(text){
+  const rows = parseVereinskalender(text, ownKeys(S.club)), ok = !!(rows && rows.length);
+  S.vk = {busy:false, rows: ok ? classifyKalender(rows, S.events, S.teams, DEFAULT_TEAMS) : null, err: ok ? '' : 'Es wurden keine Termine gefunden. Die erste Zeile muss die Spalten Datum, Termin und Gruppe enthalten.'};
+  S.vk.mehr = ok && S.vk.rows.some(r => r.neuesTeam);
+  render();
 }
 async function doVkal(){
   const V = S.vk; if(!S.isAdmin || V.busy || !V.rows) return;
@@ -1387,6 +1394,7 @@ document.addEventListener('click', async ev => {
       case 'calm': { const n = +el.dataset.v; S.cal.ym = n ? addMonths(S.cal.ym, n) : todayStr().slice(0,7); S.cal.day = n ? '' : todayStr(); render(); break; }
       case 'cald': { const ds = el.dataset.v; S.cal.day = S.cal.day === ds ? '' : ds; if(ds.slice(0,7) !== S.cal.ym) S.cal.ym = ds.slice(0,7); render(); break; }
       case 'vkdo': await doVkal(); break;
+      case 'vktext': liesVkal($('#vkText').value); break;
       case 'devkopie': askConfirm('Alle Daten in Dev durch den aktuellen QA-Stand ersetzen? Eigene Änderungen und Testdaten in Dev gehen verloren. QA bleibt unverändert.', 'Ersetzen', () => devLauf('kopie', devKopie)); break;
       case 'devtest': await devLauf('test', async () => { const t = testdaten(S.teams, todayStr()); await schreibe(t.map(x => ['set', ...x])); return `Testdaten angelegt: ${t.filter(x => x[0] === 'players').length} Personen und ${t.filter(x => x[0] === 'events').length} Termine.`; }); break;
       case 'devtestweg': askConfirm('Alle erzeugten Testdaten in Dev löschen?', 'Löschen', () => devLauf('weg', async () => { const w = []; for(const c of ['players','contacts','events','att']) (await getDocs(collection(fs, c))).forEach(d => { if(istTest(d.id)) w.push(['weg', c, d.id]); }); await schreibe(w); return 'Testdaten gelöscht.'; })); break;
@@ -1484,10 +1492,7 @@ document.addEventListener('change', async e => {
   }
   if(t.id === 'vkFile'){
     if(!t.files || !t.files[0]) return;
-    const rows = parseVereinskalender(await t.files[0].text(), ownKeys(S.club));
-    S.vk = {busy:false, rows: rows && rows.length ? classifyKalender(rows, S.events, S.teams, DEFAULT_TEAMS) : null, err: rows && rows.length ? '' : 'In dieser Datei wurden keine Termine gefunden. Die erste Zeile muss die Spalten Datum, Termin und Gruppe enthalten.'};
-    S.vk.mehr = !!S.vk.rows && S.vk.rows.some(r => r.neuesTeam);
-    render(); return;
+    liesVkal(await t.files[0].text()); return;
   }
   if(t.id === 'vkMehr'){ S.vk.mehr = t.checked; return; }
   if(t.dataset.vk != null){ S.vk.rows[+t.dataset.vk].on = t.checked; render(); return; }
