@@ -16,6 +16,11 @@ Ersatz für SpielerPlus zur Mannschaftsverwaltung der SGSO (Männer, Alte Herren
 - **Ablauf:** in `dev/` ändern → in DEV prüfen → `node scripts/bereitstellen.mjs qa` → committen und nach `main` pushen → in QA abnehmen.
 - **PROD später:** eigenes Firebase-Projekt anlegen, in `umgebungen.js` unter `prod` eintragen, Regeln veröffentlichen, Daten aus QA übernehmen. DEV und QA teilen sich bis dahin das Gratis-Kontingent.
 
+## Demo (Klickdummy)
+Öffentlich zum Vorführen: https://sgso-verein.github.io/SGSO/demo/ – ohne Anmeldung, ohne Firebase, nur erfundene Daten. Eingaben bleiben im Browser des Besuchers, nach 7 Tagen oder über „Zurücksetzen“ beginnt die Demo neu. Finanzen, Zugänge und Mitteilungen sind nicht enthalten.
+
+`demo/index.html` nicht von Hand ändern, sondern nach Änderungen in `dev/` neu erzeugen: `npm run demo`. Erfundene Daten stehen in `demo/demo-daten.js`. **Dort niemals echte Namen oder Kontakte eintragen.**
+
 ## Funktionen
 (Kalender, Veranstaltungen, Rahmentermine und „Vereinskalender übernehmen“ sind zunächst nur in DEV.)
 - **Spielerliste:** Vorname, Name, Geburtstag, mehrere Mannschaften, Telefon, E-Mail, Rolle, Rückennummer, Erziehungsberechtigte, CSV-Import aus Excel
@@ -89,6 +94,7 @@ Versand: GitHub Actions (`.github/workflows/erinnerungen.yml`) prüft alle 10 Mi
 ## Dateien
 - `index.html` – Teamplaner (Firebase)
 - `finanzen.js`, `finanz-logik.js` – Finanzbereich (Oberfläche und Rechenlogik), Tests mit `npm test`
+- `demo/` – Klickdummy, `scripts/demo-bauen.mjs` erzeugt ihn aus `dev/`
 - `dev/` – Programmstand der Umgebung DEV, `scripts/bereitstellen.mjs` übernimmt ihn nach QA
 - `firestore.rules` – Sicherheitsregeln für Firestore
 - `rem.js` – Erinnerungslogik (App und Versand)

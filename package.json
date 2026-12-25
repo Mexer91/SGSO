@@ -5,6 +5,7 @@
   "description": "Versand der Termin-Erinnerungen (GitHub Actions)",
   "scripts": {
     "reminders": "node scripts/send-reminders.mjs",
+    "demo": "node scripts/demo-bauen.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
